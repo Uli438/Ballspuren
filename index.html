@@ -1366,6 +1366,16 @@ async function spurAnalyse(o) {
       if (V.tr.length >= 7) { const k = kappen(V.tr.slice(-13).map(p => p)); if (k.length < Math.min(13, V.tr.length)) { V.grund = 'Knick ' + f; V.tr.splice(V.tr.length - (Math.min(13, V.tr.length) - k.length)); break; } }
       if (o.onProgress) o.onProgress('spur', V.schritte, maxB);
     } }
+  // Ende saeubern: die letzten Punkte duerfen nicht aus der bisherigen Bewegung springen
+  // (typisch: der Schlaeger kreuzt im Durchschwung den Ball, die Suche springt kurz auf ihn)
+  for (let it = 0; it < 4 && V.tr.length > 8; it++) {
+    const tr0 = V.tr, n = tr0.length, ref = tr0.slice(n - 8, n - 1), q = tr0[n - 1];
+    const t1 = ref[0].t, t2 = ref[ref.length - 1].t; if (t2 <= t1) break;
+    const vx = (ref[ref.length - 1].X - ref[0].X) / (t2 - t1), vy = (ref[ref.length - 1].Y - ref[0].Y) / (t2 - t1);
+    const pX = ref[ref.length - 1].X + vx * (q.t - t2), pY = ref[ref.length - 1].Y + vy * (q.t - t2);
+    const tol = Math.max(3, 1.5 * Math.hypot(vx, vy) * (q.t - t2) * 0.6 + q.d);
+    if (Math.hypot(q.X - pX, q.Y - pY) > tol) tr0.pop(); else break;
+  }
   const tr = V.tr;
   if (tr.length < 4) return { error: 'spur', treff, unsicher };
   return { treff, track: tr, T, dup, zeit, t0, ruhe: ref0, s0, unsicher, d0, w: B0.w, h: B0.h, tVon };
@@ -1505,6 +1515,16 @@ function spFlug(sp, linie, o) {
     for (let a2 = 0; a2 < n; a2++) M[a2][a2] += 1e-6; return spLoese(M, r); };
   const cy2 = fit2('Y', 2), cx1 = fit2('X', 1);
   let vy = cy2[1], ay = 2 * cy2[2], vx = cx1[1];
+  {
+    // Richtung der gezeichneten Linie am Ende (ueber ~15 px Weg), damit die Fortsetzung ohne Knick anschliesst
+    let j = gem.length - 1; while (j > 0 && Math.hypot(gem[j].X - E.X, gem[j].Y - E.Y) < 15) j--;
+    let ux = E.X - gem[j].X, uy = E.Y - gem[j].Y; const ul = Math.hypot(ux, uy);
+    // Tempo am Ende: nicht schneller als zuletzt wirklich gemessen (in echter Zeit)
+    const nL = Math.min(6, tp.length - 1), dz = tz[tz.length - 1] - tz[tz.length - 1 - nL];
+    const vMess = dz > 0 ? Math.hypot(tp[tp.length - 1].X - tp[tp.length - 1 - nL].X, tp[tp.length - 1].Y - tp[tp.length - 1 - nL].Y) / dz : Math.hypot(vx, vy);
+    const v = Math.min(Math.hypot(vx, vy), 1.2 * vMess);
+    if (ul > 3) { ux /= ul; uy /= ul; vx = ux * v; vy = uy * v; }
+  }
   // Anfangspunkt: Ende der geglaetteten Linie
   let x = E.X, y = E.Y;
   if (vy < 0 && !(ay > 0)) {
