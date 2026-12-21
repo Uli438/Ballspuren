@@ -1431,6 +1431,74 @@ function spLinie(sp) {
   return out;
 }
 
+// Ganzer Flug bis zur Landung (geschaetzt): Aus dem sichtbaren Anfang wird die Flugrichtung im Raum bestimmt
+// (Ballgroesse in Ruhe gibt die Entfernung, das Abbremsen im Bild verraet, wie sehr der Ball von der Kamera wegfliegt),
+// dann ein ueblicher Golfflug gerechnet und ins Bild projiziert. Keine Messung - nur damit die Linie zu Ende gezeichnet wird.
+function spFlug(sp, linie, o) {
+  o = o || {};
+  const W = sp.w, H = sp.h, f = Math.max(W, H) / 2 / Math.tan(32 * Math.PI / 180), cx = W / 2, cy = H / 2, D = 0.04267;
+  const [rx, ry] = sp.ruhe, Z0 = f * D / sp.d0;
+  const B = [(rx - cx) / f * Z0, -(ry - cy) / f * Z0, Z0];
+  const tr = sp.track.slice(0, Math.min(sp.track.length, 24));
+  if (tr.length < 6) return null;
+  // gerade Bewegung im Raum, ins Bild projiziert: lineares Ausgleichsproblem fuer die Geschwindigkeit (m pro Bild)
+  const loese = (dt, wZ) => {
+    const A = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], b = [0, 0, 0];
+    const add = (r, y, w) => { for (let i = 0; i < 3; i++) { b[i] += w * r[i] * y; for (let j = 0; j < 3; j++) A[i][j] += w * r[i] * r[j]; } };
+    tr.forEach((p, k) => {
+      const T = p.t - sp.t0 + dt; if (T <= 0) return;
+      const du = p.X - cx, dv = p.Y - cy, w = wZ ? 1 / (wZ[k] * wZ[k]) : 1;
+      add([f * T, 0, -du * T], du * B[2] - f * B[0], w);
+      add([0, f * T, dv * T], -dv * B[2] - f * B[1], w);
+    });
+    for (let i = 0; i < 3; i++) A[i][i] += 1e-9;
+    const V = spLoese(A, b);
+    let s = 0, n = 0; const Z = [];
+    tr.forEach(p => { const T = Math.max(0, p.t - sp.t0 + dt), z = B[2] + V[2] * T; Z.push(Math.max(0.3, z));
+      if (z > 0.1) { s += (cx + f * (B[0] + V[0] * T) / z - p.X) ** 2 + (cy - f * (B[1] + V[1] * T) / z - p.Y) ** 2; n++; } });
+    return { V, rms: n ? Math.sqrt(s / n) : Infinity, Z };
+  };
+  let best = null;
+  for (const dt of [-1, -0.5, 0, 0.5, 1]) { let r = loese(dt); r = loese(dt, r.Z); if (!best || r.rms < best.rms) best = r; }
+  const V = best.V; if (!(Math.hypot(...V) > 0)) return null;
+  // Kameraneigung: Handykamera etwa 1,4 m ueber dem Ball (Rasen)
+  const h = o.hoehe || 1.4, R = Math.hypot(B[1], B[2]), psi = Math.atan2(-B[1], B[2]);
+  const al = Math.max(-35, Math.min(45, (Math.asin(Math.min(1, h / R)) - psi) * 180 / Math.PI)) * Math.PI / 180, ca = Math.cos(al), sa = Math.sin(al);
+  const zuWelt = p => [p[0], p[1] * ca - p[2] * sa, p[1] * sa + p[2] * ca], zuKam = p => [p[0], p[1] * ca + p[2] * sa, -p[1] * sa + p[2] * ca];
+  const Bw = zuWelt(B), Vw = zuWelt(V);
+  // Abschusswinkel aus dem kurzen Anfang ist unsicher: halb gemessen, halb ueblicher Wert (13 Grad)
+  const thM = Math.atan2(Vw[1], Math.hypot(Vw[0], Vw[2])) * 180 / Math.PI;
+  const th = Math.max(9, Math.min(32, 0.5 * thM + 0.5 * 13)) * Math.PI / 180;
+  const ph = Math.atan2(Vw[0], Vw[2]);
+  const v0 = Math.max(40, Math.min(70, 70 - 0.9 * (th * 180 / Math.PI - 10)));
+  const fl = flug(th, ph, v0, 0, klTyp(th) * v0 * v0);
+  const bild = [];
+  for (const q of fl.pts) {
+    const c = zuKam([Bw[0] + q[0], Bw[1] + q[1], Bw[2] + q[2]]);
+    if (c[2] < 0.3) break;
+    bild.push([cx + f * c[0] / c[2], cy - f * c[1] / c[2]]);
+  }
+  if (bild.length < 10) return null;
+  // Anschluss an das Ende der gemessenen Linie
+  const gem = linie.filter(p => !p.fort), E = gem[gem.length - 1];
+  let m = 0, md = Infinity;
+  for (let i = 0; i < Math.min(bild.length, 400); i++) { const dd = Math.hypot(bild[i][0] - E.X, bild[i][1] - E.Y); if (dd < md) { md = dd; m = i; } }
+  if (md > 0.2 * Math.max(W, H)) return null;
+  const rest = bild.slice(m + 1);
+  if (rest.length < 3) return null;
+  const off = [E.X - bild[m][0], E.Y - bild[m][1]];
+  let lang = 0; const cum = [0]; for (let i = 1; i < rest.length; i++) { lang += Math.hypot(rest[i][0] - rest[i - 1][0], rest[i][1] - rest[i - 1][1]); cum.push(lang); }
+  // in Abstaenden von etwa 3 Pixeln, Versatz zum Messende laeuft weich aus
+  const out = gem.slice(); let letzt = -Infinity, k = 0;
+  for (let i = 0; i < rest.length; i++) {
+    if (cum[i] - letzt < 3 && i < rest.length - 1) continue; letzt = cum[i];
+    const u = Math.min(1, cum[i] / Math.max(1, 0.5 * lang)), w = 1 - u * u * (3 - 2 * u);
+    out.push({ t: E.t + 0.25 * (++k), X: rest[i][0] + off[0] * w, Y: rest[i][1] + off[1] * w, fort: true });
+  }
+  out.info = { th: th * 180 / Math.PI, ph: ph * 180 / Math.PI, v0, carry: fl.carry, neigung: al * 180 / Math.PI, rms: best.rms, anschluss: md };
+  return out;
+}
+
 // ===== CORE END =====
 
 // ===== Oberflaeche =====
@@ -2487,7 +2555,11 @@ async function runSpur(seed) {
     else status('Die Auswertung ist abgebrochen. Video neu laden und noch einmal versuchen.', true);
     return;
   }
-  const linie = spLinie(sp);
+  let linie = spLinie(sp);
+  // Rest des Flugs bis zur Landung schaetzen (nur fuer die Linie, keine Werte)
+  let geschaetzt = null;
+  try { geschaetzt = spFlug(sp, linie); } catch (e) { geschaetzt = null; }
+  if (geschaetzt) linie = geschaetzt;
   lastTreff = sp.treff;
   // Angaben fuer Details und Kopieren
   let maxV = 0, maxR = 0;
@@ -2498,7 +2570,7 @@ async function runSpur(seed) {
     `Video: ${W}x${H}, Datei ${de(num('fpsDatei') || 30, 0)} B/s, gerechnet in ${ww}x${hh}`,
     `Ball in Ruhe: Bild ${ball.frame}, (${Math.round(ball.x)}, ${Math.round(ball.y)}), ${Math.round(ball.d)} px`,
     `Schlag (Treffmoment): Bild ${sp.treff}`,
-    `Ball gefunden in ${tr.length} Bildern (Bild ${tr[0].f} bis ${tr[tr.length - 1].f})${nFort ? ', Linie danach kurz fortgesetzt' : ''}`,
+    `Ball gefunden in ${tr.length} Bildern (Bild ${tr[0].f} bis ${tr[tr.length - 1].f})${geschaetzt ? ', danach bis zur Landung geschätzt (üblicher Golfflug, keine Messung)' : nFort ? ', Linie danach kurz fortgesetzt' : ''}`,
     `Kamerabewegung: bis ${de(maxV, 0)} px verschoben, bis ${de(maxR, 1)}° gedreht${sp.unsicher ? `, ${sp.unsicher} Bilder mit unsicherem Ausgleich` : ''}`,
     'Punkte (Bild, x, y in Videopixeln):',
     ...tr.map(p => `  ${p.f}, ${de(p.x / sc)}, ${de(p.y / sc)}`)
@@ -2547,7 +2619,7 @@ async function spurVideo(g, onProg) {
   const so = Math.min(1, 1280 / Math.max(W, H)), w = Math.round(W * so / 2) * 2, h = Math.round(H * so / 2) * 2, fps = 30;
   const k = w / W / g.sc, lw = Math.max(4, w / 110);
   const n0 = Math.max(sp.s0, sp.treff - 45), n1 = spurEnde(g);
-  const nVid = n1 - n0 + 1, holdN = Math.round(2.5 * fps), total = nVid + holdN;
+  const nVid = n1 - n0 + 1, holdN = Math.round((linie.length - linie.filter(p => !p.fort).length > 40 ? 4 : 2.5) * fps), total = nVid + holdN;
   const enc = await makeEncoder(w, h, fps);
   if (!enc) return null;
   const c = document.createElement('canvas'); c.width = w; c.height = h; const o = c.getContext('2d');
@@ -2563,7 +2635,7 @@ async function spurVideo(g, onProg) {
       if (n > sp.treff) spurZeichnen(o, g, n, Math.min(sp.tVon(n), gemessenEnde), false, k, lw);
     } else {
       o.drawImage(plain, 0, 0);
-      const p = Math.min(1, (i - nVid) / (holdN * 0.6)), e = 1 - Math.pow(1 - p, 3);
+      const p = Math.min(1, (i - nVid) / (holdN * 0.7)), e = 1 - Math.pow(1 - p, 2);
       spurZeichnen(o, g, n1, gemessenEnde + (fortEnde - gemessenEnde) * e, true, k, lw);
     }
     marke();
