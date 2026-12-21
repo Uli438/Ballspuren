@@ -98,6 +98,13 @@ details .grid{margin-top:12px}
 pre{background:var(--surface);border:1.5px solid var(--line);border-radius:8px;padding:10px;
   font-size:.78rem;line-height:1.4;overflow-x:auto;max-height:260px;margin:10px 0}
 .row{display:flex;gap:10px;flex-wrap:wrap}
+.modus{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 12px}
+.modus button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:10px 12px;border-width:1.5px;border-color:var(--line);background:var(--surface)}
+.modus button b{font-family:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;font-size:1.2rem;line-height:1.1}
+.modus button span{font-weight:400;font-size:.85rem;color:var(--muted);line-height:1.3}
+.modus button[aria-checked="true"]{border-color:var(--tracer);box-shadow:inset 0 0 0 1.5px var(--tracer)}
+body.nurSpur .messNur{display:none!important}
+body:not(.nurSpur) .spurNur{display:none!important}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){.bar i{transition:none}}
 summary.h2sum{font-family:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;font-weight:700;font-size:1.35rem;color:var(--ink);list-style:none;display:flex;align-items:center;gap:10px}
@@ -127,12 +134,16 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     <path d="M4 30 Q 300 -18 596 22" fill="none" stroke="var(--tracer)" stroke-width="3" stroke-linecap="round"/>
     <circle cx="4" cy="30" r="4" fill="var(--ink)"/>
   </svg>
-  <p>Zeitlupe von hinten laden – die App findet den Ball, verfolgt den Flug und zeichnet die Flugbahn ein.</p>
+  <p id="kopfText">Zeitlupe von hinten laden – die App findet den Ball, verfolgt den Flug und zeichnet die Flugbahn ein.</p>
 </header>
 
 <section>
   <h2><span class="n">1</span>Schlag laden</h2>
-  <p class="hint">Zeitlupe (240 B/s) mit der Kamera-App aufnehmen: Kamera 1,5–3 m hinter dem Ball, tief, Bildmitte aufs Ziel. Dann hier auswählen – der Rest läuft automatisch.</p>
+  <div class="modus" role="radiogroup" aria-label="Art der Auswertung">
+    <button type="button" id="mMess" role="radio" aria-checked="true"><b>Messung</b><span>Kamera hinter dem Ball, mit Werten</span></button>
+    <button type="button" id="mSpur" role="radio" aria-checked="false"><b>Nur Ballspur</b><span>Kamera beliebig, auch aus der Hand</span></button>
+  </div>
+  <p class="hint" id="hint1">Zeitlupe (240 B/s) mit der Kamera-App aufnehmen: Kamera 1,5–3 m hinter dem Ball, tief, Bildmitte aufs Ziel. Dann hier auswählen – der Rest läuft automatisch.</p>
   <label class="filebtn">Video auswählen<input id="file" type="file" accept="video/*"></label>
   <p class="info" id="vinfo"></p>
   <div class="go">
@@ -143,25 +154,25 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 
 <section id="result" hidden>
   <h2><span class="n">2</span>Ergebnis</h2>
-  <div class="board">
+  <div class="board messNur">
     <div><b id="rDir">–</b><span>Startrichtung</span><span class="sub" id="rDirSub"></span></div>
     <div><b id="rLaunch">–</b><span>Abschuss</span><span class="sub" id="rLaunchSub"></span></div>
     <div><b id="rSpeed">–</b><span>Ballspeed</span><span class="sub" id="rSpeedSub"></span></div>
   </div>
-  <div class="board">
+  <div class="board messNur">
     <div><b id="rCarry">–</b><span>Carry (m)</span><span class="sub" id="rCarrySub"></span></div>
     <div><b id="rSide">–</b><span>Seitlich (m)</span><span class="sub" id="rSideSub"></span></div>
     <div><b id="rApex">–</b><span>Scheitel (m)</span><span class="sub">Schätzung</span></div>
   </div>
   <video id="tracerVid" playsinline muted loop controls hidden></video>
   <img id="tracerImg" alt="Ganze Flugbahn im Kamerabild" style="display:block;width:100%;border-radius:8px;background:#000;margin-bottom:10px">
-  <div class="row"><button id="shareVid" disabled>Video teilen / sichern</button><button id="shareImg">Bild teilen</button></div>
-  <canvas id="flugC" width="900" height="560" style="display:block;width:100%;border-radius:8px;margin-bottom:14px" aria-label="Flugbahn von oben und von der Seite"></canvas>
+  <div class="row"><button id="shareVid" disabled>Video teilen / sichern</button><button id="shareImg">Bild teilen</button><button id="fix2" class="spurNur">Falsche Spur? Ball im Flug antippen</button></div>
+  <canvas id="flugC" class="messNur" width="900" height="560" style="display:block;width:100%;border-radius:8px;margin-bottom:14px" aria-label="Flugbahn von oben und von der Seite"></canvas>
   <details id="techDetails">
     <summary class="h2sum">Details und Messpunkte</summary>
-    <p class="hint">Gemessene Ballpositionen in der Nahaufnahme:</p>
-    <img id="resImg" alt="Ballspur mit berechneter Flugbahn">
-  <div class="legend">
+    <p class="hint messNur">Gemessene Ballpositionen in der Nahaufnahme:</p>
+    <img id="resImg" class="messNur" alt="Ballspur mit berechneter Flugbahn">
+  <div class="legend messNur">
     <span><i style="background:var(--hit)"></i>gefundener Ball</span>
     <span><i style="background:var(--tracer)"></i>berechnete Bahn</span>
     <span><i style="background:var(--mark)"></i>Startposition</span>
@@ -198,12 +209,12 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     <button id="zoneset" disabled>Zone festlegen</button>
     <button id="zonedel" disabled>Löschen</button>
   </div>
-  <div class="ballrow">
+  <div class="ballrow messNur">
     <span id="horinfo">Horizont: nicht festgelegt</span>
     <button id="horset" disabled>Horizont festlegen</button>
     <button id="hordel" disabled>Löschen</button>
   </div>
-  <p class="hint">Horizont: zwei Punkte weit links und rechts auf der fernen Kante des Geländes antippen (dort, wo der flache Boden endet). Daraus ergibt sich die Neigung der Kamera direkt – der Abschusswinkel hängt dann nicht mehr von der eingetragenen Kamerahöhe ab. Gilt, solange die Kamera nicht bewegt wird.</p>
+  <p class="hint messNur">Horizont: zwei Punkte weit links und rechts auf der fernen Kante des Geländes antippen (dort, wo der flache Boden endet). Daraus ergibt sich die Neigung der Kamera direkt – der Abschusswinkel hängt dann nicht mehr von der eingetragenen Kamerahöhe ab. Gilt, solange die Kamera nicht bewegt wird.</p>
     <div class="go"><button class="primary" id="run" disabled>Ball verfolgen</button></div>
   </details>
 </section>
@@ -211,7 +222,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 <section>
   <details id="setDetails">
     <summary class="h2sum">Einstellungen</summary>
-  <div class="grid">
+  <div class="grid messNur">
     <label class="f">Abstand Kamera → Ball (m, gemessen)<input id="abstand" inputmode="decimal" placeholder="leer = aus Ballgröße"></label>
     <label class="f">Höhe Linse über Ballmitte (m)<input id="hoehe" inputmode="decimal" value="0,2"></label>
     <label class="f">Ballspeed (km/h, optional)<input id="speed" inputmode="decimal" placeholder="vom Radar"></label>
@@ -886,6 +897,540 @@ function tiefeTempo(track, t, f, d0, fps) {
   const v = sl[sl.length >> 1];
   return { v, proBild: v / fps, n: P.length - 1 };
 }
+// Wo wechselt das Video zwischen Zeitlupe und Echtzeit? (iOS-Zeitlupen sind nur im mittleren Teil verlangsamt.)
+// Der Ball verraet es: Entfernt er sich von der Kamera, schrumpft sein Schritt im Bild wie das Quadrat seiner
+// Groesse. Schritt / Groesse² ist deshalb pro Bild fast konstant - springt er auf das Vielfache, ist ab dort
+// mehr Zeit pro Bild vergangen. Absolut entscheidet die Tiefe: ueber ca. 0,5 m pro Bild kann keine Zeitlupe sein.
+// Rueckgabe: Zeit je Punkt (ab Treffmoment), Faktor je Punkt (1 = Zeitlupe, R = Echtzeit) und die Wechselstellen.
+function zeitStufen(track, treff, fpsReal, fpsDatei, f, d0, start) {
+  const R = fpsReal / fpsDatei, n = track.length;
+  if (!(R > 1.5) || n < 4) return null;
+  const med = a => { a = a.slice().sort((u, v) => u - v); return a.length ? a[a.length >> 1] : null; };
+  // Stuetzpunkte: Ruhestelle + Spur; Intervall k liegt zwischen Punkt k-1 und k (k = 0: Ruhestelle -> erster Punkt)
+  // Fehlpunkte (viel kleiner als die folgenden) nicht fuer die Pruefung verwenden
+  const brauchbar = track.filter((p, k) => { const nx = track.slice(k + 1, k + 4).map(u => u.d); return !(nx.length >= 2 && p.d < 0.35 * med(nx)); });
+  const P = [{ f: treff, x: start[0], y: start[1], d: d0 }, ...brauchbar], q = [], tief = [], gross = [];
+  for (let k = 1; k < P.length; k++) {
+    const a = P[k - 1], b = P[k], df = Math.max(0.5, b.f - a.f), s = Math.hypot(b.x - a.x, b.y - a.y) / df;
+    q.push(s > 0.4 && Math.min(a.d, b.d) >= 2.5 ? s / (a.d * b.d) : null);
+    gross.push(k > 1 && a.d >= 8 && b.d >= 6);   // nicht das Intervall ab der Ruhestelle: deren Groesse ist anders gemessen
+    tief.push(a.d >= 4 && b.d >= 4 ? (f * BALL_D / b.d - f * BALL_D / a.d) / df : null);
+  }
+  // sichere Zeitlupen-Intervalle (Tiefe unter 0,4 m pro Bild) liefern den Bezugswert
+  // Die Tiefe ist nur bei grossem Ball genau: gibt es solche Intervalle, entscheiden allein sie
+  const nurGross = gross.some((g, k) => g && q[k] != null && tief[k] != null), gilt = k => q[k] != null && tief[k] != null && (!nurGross || gross[k]);
+  const ref = med(q.filter((v, k) => gilt(k) && tief[k] < 0.4 && tief[k] > 0.02));
+  const echtRef = med(q.filter((v, k) => gilt(k) && tief[k] > 0.6));
+  const bezug = ref != null ? ref : (echtRef != null ? echtRef / R : null);
+  if (bezug == null) return null;
+  // Faktor je Intervall, geglaettet ueber 5 Intervalle
+  const roh = q.map((v, k) => v == null ? null : Math.min(R, Math.max(1, v / bezug)));
+  const fak = roh.map((v, k) => { const w = []; for (let j = Math.max(0, k - 2); j <= Math.min(roh.length - 1, k + 2); j++) if (roh[j] != null) w.push(roh[j]); return w.length ? med(w) : null; });
+  for (let k = 0; k < fak.length; k++) if (fak[k] == null) fak[k] = k ? fak[k - 1] : 1;
+  for (let k = fak.length - 2; k >= 0; k--) if (fak[k] == null) fak[k] = fak[k + 1];
+  // klar Zeitlupe -> genau 1, klar Echtzeit -> genau R, dazwischen Rampe (gemessener Wert)
+  const stufe = fak.map(v => v < 1.8 ? 1 : v > R / 1.8 ? R : v);
+  // Ein Wechsel zaehlt nur, wenn er mindestens 3 Intervalle anhaelt (sonst ist es Messrauschen am kleinen Ball)
+  const art = v => v === 1 ? 0 : v === R ? 2 : 1;
+  for (let k = 0; k < stufe.length;) { let j = k; while (j < stufe.length && art(stufe[j]) === art(stufe[k])) j++;
+    if (j - k < 3 && (k > 0 || j < stufe.length)) { const ers = k > 0 ? stufe[k - 1] : stufe[j]; for (let i = k; i < j; i++) stufe[i] = ers; }
+    k = j; }
+  // Eine Rampe gibt es nur neben einem Echtzeit-Abschnitt; steht sie allein, ist es Rauschen -> Zeitlupe
+  for (let k = 0; k < stufe.length;) { let j = k; while (j < stufe.length && art(stufe[j]) === art(stufe[k])) j++;
+    if (art(stufe[k]) === 1 && !((k > 0 && stufe[k - 1] === R) || (j < stufe.length && stufe[j] === R))) for (let i = k; i < j; i++) stufe[i] = 1;
+    k = j; }
+  // Sonderfall Abschlag ausserhalb der Zeitlupe: Von der Ruhestelle bis zum ersten gut messbaren Punkt legt der Ball
+  // in Zeitlupe hoechstens ca. 0,35 m pro Bild zurueck. Sind es deutlich mehr, lief dieses Stueck schneller.
+  if (stufe[0] === 1 && P.length > 1 && P[1].d >= 6 && d0 >= 6) {
+    const weg = (f * BALL_D / P[1].d - f * BALL_D / d0) / (P[1].f - treff + 0.5);
+    if (weg > 0.8) { const v = Math.min(R, weg / 0.3); stufe[0] = v > R / 1.8 ? R : v; }
+  }
+  // Zeit an den Stuetzpunkten, dann fuer jeden Spurpunkt (auch die nicht verwendeten) aus seinem Intervall
+  const tP = [0]; let zeit = 0, f0 = treff - 0.5;
+  for (let k = 1; k < P.length; k++) { zeit += (P[k].f - f0) * stufe[k - 1] / fpsReal; f0 = P[k].f; tP.push(zeit); }
+  const t = [], faktor = [];
+  for (const p of track) { let j = 1; while (j < P.length - 1 && P[j].f < p.f) j++;
+    const fa = j === 1 ? treff - 0.5 : P[j - 1].f, ta = j === 1 ? 0 : tP[j - 1];
+    t.push(Math.max(1e-4, ta + (p.f - fa) * stufe[j - 1] / fpsReal)); faktor.push(stufe[j - 1]); }
+  const wechsel = [];
+  for (let k = 1; k < stufe.length; k++) { const a = stufe[k - 1] === 1 ? 'Zeitlupe' : stufe[k - 1] === R ? 'Echtzeit' : 'Rampe', b = stufe[k] === 1 ? 'Zeitlupe' : stufe[k] === R ? 'Echtzeit' : 'Rampe';
+    if (a !== b) wechsel.push({ bild: P[k].f, von: a, nach: b }); }
+  const beginn = stufe[0] === 1 ? 'Zeitlupe' : stufe[0] === R ? 'Echtzeit' : 'Rampe';
+  return { t, faktor, wechsel, beginn, gemischt: stufe.some(v => v !== 1) };
+}
+// ===== NUR BALLSPUR: Kamera beliebig, auch aus der Hand =====
+// Rechnet nur im Bild (kein Kameramodell). Die Kamerabewegung wird an ruhenden Punkten (Baeume, Rasen, Horizont)
+// gemessen und herausgerechnet; der Ball ist dann das, was in einem Bild da ist und in den Nachbarbildern nicht.
+// Koordinaten: jedes Bild hat eigene Pixelkoordinaten; T[f] bildet Bild f auf das Bezugsbild (erstes Bild) ab.
+
+// Aehnlichkeitsabbildung [a, b, tx, ty]: x' = a x - b y + tx, y' = b x + a y + ty
+const SP_ID = [1, 0, 0, 0];
+const spAnw = (M, x, y) => [M[0] * x - M[1] * y + M[2], M[1] * x + M[0] * y + M[3]];
+const spMal = (A, B) => [A[0] * B[0] - A[1] * B[1], A[1] * B[0] + A[0] * B[1], A[0] * B[2] - A[1] * B[3] + A[2], A[1] * B[2] + A[0] * B[3] + A[3]];
+const spInv = M => { const s = M[0] * M[0] + M[1] * M[1], a = M[0] / s, b = -M[1] / s; return [a, b, -(a * M[2] - b * M[3]), -(b * M[2] + a * M[3])]; };
+
+// Bild aus RGBA: Helligkeit und Farbkanal (rot minus blau) als Bytes
+function spBild(rgba, w, h) {
+  const n = w * h, l = new Uint8ClampedArray(n), c = new Uint8ClampedArray(n);
+  for (let i = 0, j = 0; i < n; i++, j += 4) { l[i] = (77 * rgba[j] + 150 * rgba[j + 1] + 29 * rgba[j + 2]) >> 8; c[i] = 128 + ((rgba[j] - rgba[j + 2]) >> 1); }
+  return { w, h, l, c, k: null };
+}
+// halbe Aufloesung (2x2 gemittelt) fuer die Bewegungsmessung, mit Kantenstaerke als Summentabellen
+function spKlein(B) {
+  if (B.k) return B.k;
+  const w = B.w >> 1, h = B.h >> 1, g = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = 2 * y * B.w + 2 * x; g[y * w + x] = (B.l[i] + B.l[i + 1] + B.l[i + B.w] + B.l[i + B.w + 1]) / 4; }
+  const W1 = w + 1, Ixx = new Float64Array(W1 * (h + 1)), Iyy = new Float64Array(W1 * (h + 1));
+  for (let y = 0; y < h; y++) { let rx = 0, ry = 0;
+    for (let x = 0; x < w; x++) {
+      const gx = x > 0 && x < w - 1 ? (g[y * w + x + 1] - g[y * w + x - 1]) / 2 : 0, gy = y > 0 && y < h - 1 ? (g[(y + 1) * w + x] - g[(y - 1) * w + x]) / 2 : 0;
+      rx += gx * gx; ry += gy * gy; Ixx[(y + 1) * W1 + x + 1] = Ixx[y * W1 + x + 1] + rx; Iyy[(y + 1) * W1 + x + 1] = Iyy[y * W1 + x + 1] + ry; } }
+  B.k = { w, h, g, Ixx, Iyy };
+  return B.k;
+}
+// Wie hat sich die Kamera von Bild A nach Bild B bewegt? Liefert M mit: Punkt in B -> derselbe Punkt in A.
+// Viele kleine Felder mit Struktur werden in A wiedergesucht; Felder auf Bewegtem (Golfer, Schlaeger) fallen als Ausreisser raus.
+function spBewegung(A, B, vor) {
+  const a = spKlein(A), b = spKlein(B), w = b.w, h = b.h, P = 4, R = 7, W1 = w + 1;
+  const pred = vor || SP_ID;
+  const nx = 14, ny = Math.max(6, Math.round(14 * h / w)), cwid = w / nx, chei = h / ny;
+  const box = (I, x0, y0, x1, y1) => I[y1 * W1 + x1] - I[y0 * W1 + x1] - I[y1 * W1 + x0] + I[y0 * W1 + x0];
+  const paare = [];
+  for (let cy = 0; cy < ny; cy++) for (let cx = 0; cx < nx; cx++) {
+    // Punkt mit der staerksten Struktur in beiden Richtungen suchen
+    let best = null, bt = 0;
+    const xa = Math.max(P + R + 1, Math.round(cx * cwid)), xb = Math.min(w - P - R - 2, Math.round((cx + 1) * cwid));
+    const ya = Math.max(P + R + 1, Math.round(cy * chei)), yb = Math.min(h - P - R - 2, Math.round((cy + 1) * chei));
+    for (let y = ya; y < yb; y += 2) for (let x = xa; x < xb; x += 2) {
+      const t = Math.min(box(b.Ixx, x - P, y - P, x + P + 1, y + P + 1), box(b.Iyy, x - P, y - P, x + P + 1, y + P + 1));
+      if (t > bt) { bt = t; best = [x, y]; }
+    }
+    if (!best || bt < 81 * 6) continue;   // zu wenig Struktur (Himmel, Wasser)
+    const [qx, qy] = best;
+    const pp = spAnw(pred, 2 * qx + 1, 2 * qy + 1), px = Math.round((pp[0] - 1) / 2), py = Math.round((pp[1] - 1) / 2);
+    if (px - P - R < 1 || py - P - R < 1 || px + P + R >= w - 1 || py + P + R >= h - 1) continue;
+    // Feld aus B, mittelwertfrei
+    let mb = 0; for (let v = -P; v <= P; v++) for (let u = -P; u <= P; u++) mb += b.g[(qy + v) * w + qx + u]; mb /= 81;
+    const S = new Float32Array((2 * R + 1) * (2 * R + 1));
+    let bs = Infinity, bu = 0, bv = 0;
+    for (let dv = -R; dv <= R; dv++) for (let du = -R; du <= R; du++) {
+      let ma = 0; for (let v = -P; v <= P; v++) for (let u = -P; u <= P; u++) ma += a.g[(py + dv + v) * w + px + du + u]; ma /= 81;
+      let s = 0; for (let v = -P; v <= P; v++) { const ia = (py + dv + v) * w + px + du, ib = (qy + v) * w + qx; for (let u = -P; u <= P; u++) s += Math.abs(a.g[ia + u] - ma - b.g[ib + u] + mb); }
+      S[(dv + R) * (2 * R + 1) + du + R] = s;
+      if (s < bs) { bs = s; bu = du; bv = dv; }
+    }
+    if (Math.abs(bu) === R || Math.abs(bv) === R) continue;   // am Rand des Suchbereichs: unsicher
+    const at = (du, dv) => S[(dv + R) * (2 * R + 1) + du + R];
+    const sub = (m, c, p) => { const d = m - 2 * c + p; return d > 1e-6 ? 0.5 * (m - p) / d : 0; };
+    const fu = bu + sub(at(bu - 1, bv), bs, at(bu + 1, bv)), fv = bv + sub(at(bu, bv - 1), bs, at(bu, bv + 1));
+    paare.push([2 * qx + 1, 2 * qy + 1, 2 * (px + fu) + 1, 2 * (py + fv) + 1]);
+  }
+  if (paare.length < 8) return { M: pred, n: paare.length, sicher: false };
+  // Startwert: Median der Verschiebung
+  const med = arr => { const s = arr.slice().sort((p, q) => p - q); return s[s.length >> 1]; };
+  const mx = med(paare.map(p => p[2] - p[0])), my = med(paare.map(p => p[3] - p[1]));
+  let M = [1, 0, mx, my], aktiv = paare.filter(p => Math.hypot(p[2] - p[0] - mx, p[3] - p[1] - my) < 3);
+  for (let it = 0; it < 5; it++) {
+    if (aktiv.length < 6) break;
+    // kleinste Quadrate fuer a, b, tx, ty
+    let n = 0, sx = 0, sy = 0, sX = 0, sY = 0, sxx = 0, sxX = 0, syY = 0, sxY = 0, syX = 0;
+    for (const [x, y, X, Y] of aktiv) { n++; sx += x; sy += y; sX += X; sY += Y; sxx += x * x + y * y; sxX += x * X + y * Y; sxY += x * Y - y * X; }
+    const cx_ = sx / n, cy_ = sy / n, cX = sX / n, cY = sY / n;
+    const vv = sxx / n - cx_ * cx_ - cy_ * cy_, aa = (sxX / n - cx_ * cX - cy_ * cY) / vv, bb = (sxY / n - (cx_ * cY - cy_ * cX)) / vv;
+    let Mn = [aa, bb, cX - (aa * cx_ - bb * cy_), cY - (bb * cx_ + aa * cy_)];
+    if (!(Math.abs(Math.hypot(aa, bb) - 1) < 0.08 && Math.abs(Math.atan2(bb, aa)) < 0.08)) Mn = [1, 0, cX - cx_, cY - cy_];
+    M = Mn;
+    const res = paare.map(p => { const q = spAnw(M, p[0], p[1]); return Math.hypot(q[0] - p[2], q[1] - p[3]); });
+    const thr = Math.max(1.2, 3 * med(res.filter((r, i) => aktiv.includes(paare[i]))));
+    aktiv = paare.filter((p, i) => res[i] < thr);
+  }
+  return { M, n: aktiv.length, sicher: aktiv.length >= 8 };
+}
+// Ist Bild B eine exakte Kopie von A? (umgewandelte Zeitlupen enthalten doppelte Bilder)
+function spGleich(A, B) {
+  const a = spKlein(A).g, b = spKlein(B).g; let s = 0;
+  for (let i = 0; i < a.length; i += 7) s += Math.abs(a[i] - b[i]);
+  return s / Math.ceil(a.length / 7) < 0.12;
+}
+// bilinear lesen, ausserhalb -1
+function spLies(arr, w, h, x, y) {
+  if (x < 0 || y < 0 || x >= w - 1 || y >= h - 1) return -1;
+  const x0 = x | 0, y0 = y | 0, fx = x - x0, fy = y - y0, i = y0 * w + x0;
+  return (arr[i] * (1 - fx) + arr[i + 1] * fx) * (1 - fy) + (arr[i + w] * (1 - fx) + arr[i + w + 1] * fx) * fy;
+}
+// Differenz im Fenster von Bild n: was in n ist, aber weder im frueheren Bild a noch im spaeteren Bild b
+// (nach Ausgleich der Kamerabewegung). Na/Nb bilden n-Koordinaten auf a-/b-Koordinaten ab.
+function spFensterDiff(Bn, Ba, Bb, Na, Nb, wx, wy, ws) {
+  const out = new Float32Array(ws * ws), w = Bn.w, h = Bn.h;
+  for (let y = 0; y < ws; y++) {
+    const gy = wy + y; if (gy < 0 || gy >= h) continue;
+    for (let x = 0; x < ws; x++) {
+      const gx = wx + x; if (gx < 0 || gx >= w) continue;
+      const i = gy * w + gx, ln = Bn.l[i], cn = Bn.c[i];
+      const pa = spAnw(Na, gx, gy), pb = spAnw(Nb, gx, gy);
+      const la = spLies(Ba.l, w, h, pa[0], pa[1]), lb = spLies(Bb.l, w, h, pb[0], pb[1]);
+      if (la < 0 || lb < 0) continue;
+      const ca = spLies(Ba.c, w, h, pa[0], pa[1]), cb = spLies(Bb.c, w, h, pb[0], pb[1]);
+      out[y * ws + x] = Math.max(Math.min(Math.abs(ln - la), Math.abs(ln - lb)), 1.5 * Math.min(Math.abs(cn - ca), Math.abs(cn - cb)));
+    }
+  }
+  return out;
+}
+// Flecken im Differenzfenster: groesste Spitzen nacheinander auslesen (Schwerpunkt, Groesse, Rundheit)
+function spFlecken(dif, ws, wx, wy, maxN, maxD, minPeak, kreis) {
+  const st = []; for (let i = 0; i < dif.length; i += 3) st.push(dif[i]); st.sort((p, q) => p - q);
+  const med = st[st.length >> 1], noise = Math.max(2, 1.48 * med);
+  const d = dif.slice(), out = [], lim = Math.max(minPeak || 8, med + 4.5 * noise);
+  for (let k = 0; k < maxN; k++) {
+    let pk = -1, pv = 0;
+    for (let i = 0; i < d.length; i++) if (d[i] > pv) {
+      // Spitzen nur im Suchkreis; der Fleck selbst darf darueber hinausreichen (sonst wird der Schlaegerkopf abgeschnitten und wirkt klein)
+      if (kreis && Math.hypot(wx + i % ws - kreis[0], wy + ((i / ws) | 0) - kreis[1]) > kreis[2]) continue;
+      pv = d[i]; pk = i; }
+    if (pk < 0 || pv < lim) break;
+    const th = Math.max(med + 2.5 * noise, 0.4 * pv), seen = new Uint8Array(ws * ws), q = [pk]; seen[pk] = 1;
+    let n = 0, sw = 0, sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0; const pix = [];
+    while (q.length && n < 4000) {
+      const p = q.pop(), x = p % ws, y = (p / ws) | 0, wgt = d[p] - med; n++; pix.push(p);
+      sw += wgt; sx += wgt * x; sy += wgt * y;
+      for (const r of [p - 1, p + 1, p - ws, p + ws]) {
+        if (r < 0 || r >= ws * ws || seen[r]) continue;
+        if ((r === p - 1 && x === 0) || (r === p + 1 && x === ws - 1)) continue;
+        if (d[r] >= th) { seen[r] = 1; q.push(r); }
+      }
+    }
+    const mx = sx / sw, my = sy / sw;
+    for (const p of pix) { const dx = p % ws - mx, dy = ((p / ws) | 0) - my; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; d[p] = 0; }
+    sxx /= n; syy /= n; sxy /= n;
+    const m = (sxx + syy) / 2, r = Math.sqrt(((sxx - syy) / 2) ** 2 + sxy * sxy);
+    const lang = 4 * Math.sqrt(m + r) + 1, kurz = 4 * Math.sqrt(Math.max(0, m - r)) + 1;
+    const dm = Math.max(1.5, 2 * Math.sqrt(n / Math.PI));
+    if (dm > maxD) continue;
+    out.push({ x: wx + mx, y: wy + my, d: dm, rund: Math.min(1, kurz / lang), peak: pv, n });
+  }
+  return out;
+}
+
+// Hauptablauf. o: { holen(n) -> Promise<spBild>, nFrames, ball: { x, y, d, frame }, maxBilder, onProgress }
+async function spurAnalyse(o) {
+  const { ball, nFrames } = o, d0 = Math.max(3, ball.d), s0 = ball.frame;
+  const maxB = o.maxBilder || 500;
+  // --- Bilder nacheinander holen, Kamerabewegung verketten, doppelte Bilder erkennen ---
+  const bilder = new Map(), T = new Map(), dup = new Map();
+  let geladenBis = s0 - 1, letzteM = SP_ID, unsicher = 0;
+  const laden = async n => {
+    n = Math.min(n, nFrames - 1);
+    while (geladenBis < n) {
+      const f = geladenBis + 1, B = await o.holen(f);
+      if (f === s0) { T.set(f, SP_ID); dup.set(f, false); }
+      else {
+        const A = bilder.get(f - 1);
+        if (spGleich(A, B)) { T.set(f, T.get(f - 1)); dup.set(f, true); }
+        else {
+          const r = spBewegung(A, B, letzteM);   // B -> A
+          if (!r.sicher) unsicher++;
+          letzteM = r.M; T.set(f, spMal(T.get(f - 1), r.M)); dup.set(f, false);
+        }
+      }
+      bilder.set(f, B); geladenBis = f;
+      // nur die naechste Umgebung im Speicher halten (volle Bilder sind gross)
+      for (const k of bilder.keys()) if (k < f - o.behalten) { bilder.delete(k); }
+      if (o.onProgress) o.onProgress('laden', f - s0);
+    }
+    return n <= geladenBis;
+  };
+  o.behalten = o.behalten || 40;
+  const zuN = (von, nach) => spMal(spInv(T.get(nach)), T.get(von));   // Koordinaten in Bild "von" -> Bild "nach"
+  const ref0 = [ball.x, ball.y];   // Ruhestelle im Bild s0 (= Bezugskoordinaten)
+
+  // --- Treffmoment: an der (mitbewegten) Ruhestelle aendert sich das Bild dauerhaft ---
+  const B0 = await (async () => { await laden(s0); return bilder.get(s0); })();
+  const rr = Math.max(2, Math.round(d0 * 0.7));
+  // Ruhestelle in Bild n mit Bild m vergleichen (beide auf das Bezugsbild ausgerichtet). Ein Rest-Versatz von
+  // gut einem Pixel wird zugelassen, damit kleine Fehler beim Ausgleich nicht wie ein Schlag aussehen.
+  const vergleich = (n, m) => {
+    const Bn = bilder.get(n), Bm = bilder.get(m), Mn = zuN(s0, n), Mm = zuN(s0, m);
+    const pn = [], pm = [];
+    for (let y = -rr; y <= rr; y++) for (let x = -rr; x <= rr; x++) { pn.push(spAnw(Mn, ball.x + x, ball.y + y)); pm.push(spAnw(Mm, ball.x + x, ball.y + y)); }
+    let best = Infinity;
+    for (const sy of [-1.2, -0.6, 0, 0.6, 1.2]) for (const sx of [-1.2, -0.6, 0, 0.6, 1.2]) {
+      let s1 = 0, s2 = 0, k = 0;
+      for (let i = 0; i < pn.length; i++) {
+        const a = spLies(Bn.l, Bn.w, Bn.h, pn[i][0], pn[i][1]), b = spLies(Bm.l, Bm.w, Bm.h, pm[i][0] + sx, pm[i][1] + sy);
+        if (a < 0 || b < 0) continue;
+        s1 += Math.abs(a - b); s2 += Math.abs(spLies(Bn.c, Bn.w, Bn.h, pn[i][0], pn[i][1]) - spLies(Bm.c, Bm.w, Bm.h, pm[i][0] + sx, pm[i][1] + sy)); k++;
+      }
+      if (k) best = Math.min(best, Math.max(s1, 2 * s2) / k);
+    }
+    return best === Infinity ? 0 : best;
+  };
+  // Treffmoment: die Ruhestelle unterscheidet sich ploetzlich vom Bild kurz davor - und 16 Bilder spaeter immer noch
+  let treff = null; const diffs = [], ndList = [s0];
+  const maxSuche = Math.min(nFrames - 20, s0 + (o.treffSuche || 900));
+  const med = a => { const q = a.slice().sort((u, v) => u - v); return q[q.length >> 1]; };
+  if (o.treff != null) { treff = o.treff; await laden(Math.max(treff, o.seed ? o.seed.f : treff) + 16); }
+  for (let n = s0 + 1; n < maxSuche && treff === null; n++) {
+    await laden(n);
+    if (dup.get(n)) continue;
+    ndList.push(n);
+    if (ndList.length < 8) continue;
+    const vor = ndList[ndList.length - 7];   // 6 echte Bilder davor
+    const dv = vergleich(n, vor); diffs.push(dv);
+    if (o.onProgress) o.onProgress('treff', n - s0, maxSuche - s0);
+    if (diffs.length > 5) {
+      const basis = diffs.slice(0, -1), m = med(basis), mad = med(basis.map(v => Math.abs(v - m)));
+      const thr = Math.max(12, m + 6 * 1.48 * mad + 4);
+      if (dv > thr) {
+        await laden(n + 16);
+        if (vergleich(n + 16, vor) > thr) treff = n;
+      }
+    }
+  }
+  if (treff === null) return { error: 'treff' };
+
+  // --- echte Zeit: doppelte Bilder zaehlen nicht ---
+  const zeit = new Map(); { let t = 0; for (let f = s0; f <= geladenBis; f++) { if (f > s0 && !dup.get(f)) t++; zeit.set(f, t); } }
+  let zeitBis = geladenBis;
+  const tVon = f => { if (zeit.has(f)) return zeit.get(f); let t = zeit.get(zeitBis); for (let g = zeitBis + 1; g <= f; g++) { if (!dup.get(g)) t++; zeit.set(g, t); } zeitBis = Math.max(zeitBis, f); return zeit.get(f); };
+  const t0 = tVon(treff) - 0.5;   // Ball startet etwa zwischen dem letzten ruhenden Bild und dem Treffbild
+  const naechste = async (f, k, richt) => {   // k-tes nicht doppelte Bild vor (-1) / nach (+1) f
+    let g = f, c = 0;
+    while (c < k) { g += richt; if (g <= s0 || g >= nFrames) return null; if (richt > 0) await laden(g); if (!dup.has(g)) return null; if (!dup.get(g)) c++; }
+    return g;
+  };
+  const ruheIn = f => spAnw(spInv(T.get(f)), ref0[0], ref0[1]);
+  // Flecken in Bild f im Fenster um (px, py) mit Radius r; k = Abstand der Vergleichsbilder
+  const suche = async (f, px, py, r, k, maxN, minPeak) => {
+    const a = await naechste(f, k, -1), b = await naechste(f, k, +1);
+    if (a === null || b === null || !bilder.has(a) || !bilder.has(b)) return [];
+    const B = bilder.get(f), ws = Math.max(8, Math.round(2 * r + 2 * d0 + 8));
+    const wx = Math.round(px - ws / 2), wy = Math.round(py - ws / 2);
+    const dif = spFensterDiff(B, bilder.get(a), bilder.get(b), zuN(f, a), zuN(f, b), wx, wy, ws);
+    return spFlecken(dif, ws, wx, wy, maxN, 2 * d0 + 4, minPeak || 10, [px, py, r]);
+  };
+
+  // --- Start: in den ersten Bildern nach dem Treffer alle ballaehnlichen Flecken rund um die Ruhestelle ---
+  const startBilder = [];
+  if (!o.seed) { let f = treff;
+    for (let k = 0; k < 10; k++) {
+      f = await naechste(f, 1, +1); if (f === null) break;
+      await laden(f + 8);
+      const tt = tVon(f) - t0, rad = Math.min(0.45 * Math.max(B0.w, B0.h), d0 * (3 + 9 * tt));
+      const [rx, ry] = ruheIn(f);
+      const fl = (await suche(f, rx, ry, rad, 2, 14)).filter(c => Math.hypot(c.x - rx, c.y - ry) > 0.7 * d0 && c.rund > 0.3);
+      startBilder.push({ f, fl });
+      if (o.onProgress) o.onProgress('start', k + 1, 10);
+    } }
+  // Vorhersage aus den bisherigen Punkten: quadratisch in der Zeit (gewichtet auf die letzten Punkte)
+  const vorher = (tr, t) => {
+    const m = tr.length;
+    if (m === 1) { const p = tr[0], s = (t - t0) / Math.max(0.5, p.t - t0); return [ref0[0] + (p.X - ref0[0]) * s, ref0[1] + (p.Y - ref0[1]) * s]; }
+    // nah an der Kamera bremst der Ball im Bild stark ab: nur die letzten Punkte, die juengsten am staerksten
+    const sel = tr.slice(-6), grad = sel.length >= 5 ? 2 : 1, tl = sel[sel.length - 1].t;
+    const fit = (key) => {
+      const n = grad + 1, A = Array.from({ length: n }, () => new Array(n).fill(0)), bv = new Array(n).fill(0);
+      for (const p of sel) { const x = p.t - t, w = 1 / (1 + (tl - p.t) / 3), row = [1, x, x * x].slice(0, n); for (let i = 0; i < n; i++) { bv[i] += w * row[i] * p[key]; for (let j = 0; j < n; j++) A[i][j] += w * row[i] * row[j]; } }
+      for (let i = 0; i < n; i++) A[i][i] += 1e-6;
+      return spLoese(A, bv)[0];
+    };
+    return [fit('X'), fit('Y')];   // in Bezugskoordinaten
+  };
+  const inRef = (f, x, y) => spAnw(T.get(f), x, y);
+  // Verfolger: ein Startfleck wird Bild fuer Bild weitergesucht (alle Verfolger laufen gleichzeitig durch die Bilder,
+  // damit nur wenige Bilder im Speicher sein muessen)
+  const neuerVerfolger = (f1, c1) => { const [X, Y] = inRef(f1, c1.x, c1.y);
+    return { tr: [{ f: f1, x: c1.x, y: c1.y, d: c1.d, t: tVon(f1), X, Y }], miss: 0, dl: c1.d, still: 0, aktiv: true, schritte: 0 }; };
+  const schritt = async (V, f) => {
+    V.schritte++;
+    const tr = V.tr, t = tVon(f), P = vorher(tr, t), pf = spAnw(spInv(T.get(f)), P[0], P[1]);
+    if (pf[0] < 2 || pf[1] < 2 || pf[0] > B0.w - 3 || pf[1] > B0.h - 3) { V.aktiv = false; V.grund = 'aus dem Bild ' + f; return; }   // aus dem Bild
+    const last = tr[tr.length - 1];
+    const v = tr.length >= 2 ? Math.hypot(last.X - tr[tr.length - 2].X, last.Y - tr[tr.length - 2].Y) / Math.max(1, last.t - tr[tr.length - 2].t) : Math.hypot(last.X - ref0[0], last.Y - ref0[1]) / Math.max(0.5, last.t - t0);
+    // Vergleichsbilder so weit weg, dass sich der Ball dort nicht mehr mit sich selbst ueberdeckt
+    // (sonst bleibt nur eine Sichel uebrig und der Schwerpunkt verrutscht)
+    const dGr = Math.max(V.dl, ...tr.slice(-4).map(q => q.d));
+    const k = Math.max(1, Math.min(8, Math.ceil((2.2 * dGr + 3) / Math.max(0.5, v))));
+    const r = Math.max(3 * V.dl, 8) + 0.5 * v + 3 * V.miss;
+    // beim Weiterverfolgen empfindlicher: der Ball ist klein und die Suche eng um die Vorhersage
+    const fl = await suche(f, pf[0], pf[1], r, k, 6, 7);
+    let best = null; const pMax = Math.max(1, ...fl.map(c => c.peak));
+    for (const c of fl) {
+      if (c.d > 1.6 * V.dl + 3) continue;
+      // nah an der Vorhersage, rund und deutlich (schwache Flecken daneben sind meist Rauschen)
+      const dist = Math.hypot(c.x - pf[0], c.y - pf[1]), sc = dist / r + 0.4 * (1 - c.rund) + 0.6 * (1 - c.peak / pMax);
+      // Schritt passt nicht zum bisherigen Tempo (z. B. Sprung auf den Schlaegerkopf)?
+      if (tr.length >= 3) { const [cX, cY] = inRef(f, c.x, c.y), sch = Math.hypot(cX - last.X, cY - last.Y) / Math.max(1, t - last.t); if (sch > 2.5 * v + 3) continue; }
+      if (dist <= r && (!best || sc < best.sc)) best = { c, sc, dist };
+    }
+    if (best) {
+      const c = best.c, [cX, cY] = inRef(f, c.x, c.y);
+      // Haengt die Suche an etwas Ruhendem fest? Dann ist der Ball verloren.
+      const bew = Math.hypot(cX - last.X, cY - last.Y);
+      V.still = bew < 0.25 * (t - last.t) ? V.still + 1 : 0;
+      if (V.still >= 4) { tr.splice(tr.length - 3); V.aktiv = false; V.grund = 'steht ' + f; return; }
+      tr.push({ f, x: c.x, y: c.y, d: c.d, t, X: cX, Y: cY, voll: fl.filter(q => q !== c && q.peak > 0.5 * c.peak).length }); V.dl = Math.max(1.5, 0.7 * V.dl + 0.3 * c.d); V.miss = 0;
+    } else if (++V.miss >= 8) { V.aktiv = false; V.grund = 'verloren ' + f; }
+  };
+  // Spur an einem scharfen Knick abschneiden: dort hat die Suche den Ball verloren und etwas anderes erwischt
+  const kappen = tr => {
+    let alt = null;
+    for (let i = 0; i + 3 < tr.length; i += 3) {
+      const dx = tr[i + 3].X - tr[i].X, dy = tr[i + 3].Y - tr[i].Y; if (Math.hypot(dx, dy) < 1.5) continue;
+      const wv = Math.atan2(dy, dx);
+      if (alt !== null) { let dw = Math.abs(wv - alt); if (dw > Math.PI) dw = 2 * Math.PI - dw; if (dw > 1.0) return tr.slice(0, i + 1); }
+      alt = wv;
+    }
+    return tr;
+  };
+  // Bewertung: lang, faengt gerade von der Ruhestelle aus an, entfernt sich gleichmaessig
+  const bewerte = tr => {
+    if (tr.length < 3) return { wert: tr.length / 4, tr };
+    const m = Math.min(6, tr.length), p = tr.slice(0, m);
+    let mx = 0, my = 0; p.forEach(q => { mx += q.X; my += q.Y; }); mx /= m; my /= m;
+    let sxx = 0, syy = 0, sxy = 0; p.forEach(q => { const dx = q.X - mx, dy = q.Y - my; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; });
+    const wi = 0.5 * Math.atan2(2 * sxy, sxx - syy), ex = Math.cos(wi), ey = Math.sin(wi);
+    const neben = Math.abs(-(ref0[0] - mx) * ey + (ref0[1] - my) * ex);
+    let mono = true; for (let i = 1; i < m; i++) if (Math.hypot(p[i].X - ref0[0], p[i].Y - ref0[1]) < Math.hypot(p[i - 1].X - ref0[0], p[i - 1].Y - ref0[1]) - 1) mono = false;
+    // Der Schlaegerkopf beschreibt einen Bogen und kehrt um, der Ball fliegt anfangs fast geradeaus
+    let dreh = 0, alt = null;
+    for (let i = 0; i + 3 < Math.min(tr.length, 16); i += 3) {   // nur der Anfang: spaeter darf die Bahn sich biegen
+      const wv = Math.atan2(tr[i + 3].Y - tr[i].Y, tr[i + 3].X - tr[i].X);
+      if (Math.hypot(tr[i + 3].Y - tr[i].Y, tr[i + 3].X - tr[i].X) < 1.5) continue;
+      if (alt !== null) { let dw = Math.abs(wv - alt); if (dw > Math.PI) dw = 2 * Math.PI - dw; dreh += dw; }
+      alt = wv;
+    }
+    // Reichweite: der Ball entfernt sich weit von der Ruhestelle, der hochgeschleuderte Tee nicht
+    const weit = Math.max(...tr.map(q => Math.hypot(q.X - ref0[0], q.Y - ref0[1]))) / d0;
+    // Ruhig? Der Ball fliegt gleichmaessig (kleine zweite Differenzen), Bruchstuecke von Schlaeger und Armen springen
+    const zw = [], sch = [];
+    for (let i = 1; i + 1 < tr.length; i++) {
+      const a = tr[i - 1], b = tr[i], c = tr[i + 1], ta = b.t - a.t, tc = c.t - b.t;
+      if (ta <= 0 || tc <= 0) continue;
+      const ex = b.X + (c.X - b.X) * 0, ey = 0;
+      // erwartete Lage von b auf der Verbindung a-c (zeitlich gewichtet)
+      const q = ta / (ta + tc), mx = a.X + (c.X - a.X) * q, my = a.Y + (c.Y - a.Y) * q;
+      zw.push(Math.hypot(b.X - mx, b.Y - my)); sch.push(Math.hypot(c.X - a.X, c.Y - a.Y) / (ta + tc));
+    }
+    const mitte = arr => { const q = arr.slice().sort((u, v) => u - v); return q.length ? q[q.length >> 1] : 0; };
+    const rauh = mitte(zw), tempo = mitte(sch);
+    // Starttempo: der Ball verlaesst die Ruhestelle schnell, der mitgerissene Tee langsam
+    const p3 = tr[Math.min(2, tr.length - 1)], v0 = Math.hypot(p3.X - ref0[0], p3.Y - ref0[1]) / Math.max(0.5, p3.t - t0) / d0;
+    // Gedraenge: um den Ball herum ist es meist ruhig, an Schlaeger und Armen bewegt sich viel
+    const voll = tr.length > 1 ? tr.slice(1).reduce((a, q) => a + (q.voll || 0), 0) / (tr.length - 1) : 0;
+    let wert = tr.length + 0.25 * Math.min(weit, 40) + 3 * Math.min(v0, 5);
+    if (v0 < 1) wert *= Math.max(0.3, v0);
+    wert /= 1 + 0.5 * voll;
+    if (neben > d0 + 3) wert /= 4; if (!mono) wert /= 2; if (dreh > 1.2) wert /= 3;
+    if (rauh > 2 + 0.12 * tempo) wert /= 3;
+    return { wert, tr, neben, mono, dreh, weit, rauh, tempo, v0, voll };
+  };
+  // alle Startflecken gleichzeitig verfolgen, jeweils hoechstens 30 Bilder weit
+  const verf = [], PRUEF = 30;
+  { let f = startBilder.length ? startBilder[0].f : null;
+    const letzteStart = startBilder.length ? startBilder[startBilder.length - 1].f : null;
+    while (f !== null) {
+      await laden(f + 8);
+      for (const V of verf) if (V.aktiv && V.tr[0].f < f) { await schritt(V, f); if (V.schritte >= PRUEF) V.aktiv = false; }
+      const sb = startBilder.find(q => q.f === f);
+      if (sb) for (const c of sb.fl) {
+        // liegt der Fleck schon auf einer verfolgten Spur?
+        if (verf.some(V => { const p = V.tr[V.tr.length - 1]; return p.f === f && Math.hypot(p.x - c.x, p.y - c.y) < 3; })) continue;
+        verf.push(neuerVerfolger(f, c));
+      }
+      if (f >= letzteStart && !verf.some(V => V.aktiv)) break;
+      f = await naechste(f, 1, +1);
+      if (o.onProgress) o.onProgress('pruef', f - treff);
+    } }
+  let best = null;
+  if (o.seed) {
+    // vom Nutzer angetippter Ball im Flug: naechsten Fleck dort nehmen und von da an verfolgen
+    await laden(o.seed.f + 8);
+    const fl = (await suche(o.seed.f, o.seed.x, o.seed.y, 2 * d0 + 8, 3, 6)).sort((p, q) => Math.hypot(p.x - o.seed.x, p.y - o.seed.y) - Math.hypot(q.x - o.seed.x, q.y - o.seed.y));
+    const c = fl[0] || { x: o.seed.x, y: o.seed.y, d: Math.min(d0, o.seed.d || d0), rund: 1, peak: 0 };
+    best = { wert: 99, V: neuerVerfolger(o.seed.f, c) };
+  }
+  for (const V of verf) { V.tr = kappen(V.tr); const r = bewerte(V.tr);
+    if (!best || r.wert > best.wert) best = { ...r, V }; }
+  if (!best || best.wert < 4) return { error: 'spur', treff, unsicher };
+  // beste Spur weiterverfolgen, bis der Ball verloren ist
+  const V = best.V; V.aktiv = true; V.schritte = 0;
+  { let f = V.tr[V.tr.length - 1].f;
+    // war sie noch nicht verloren, an der Stelle weitermachen; sonst ab dem letzten Fund mit frischen Fehlversuchen
+    V.miss = 0;
+    while (V.aktiv && V.schritte < maxB) {
+      f = await naechste(f, 1, +1); if (f === null) break;
+      if (f <= V.tr[V.tr.length - 1].f) continue;
+      await laden(f + 8);
+      await schritt(V, f);
+      // scharfer Knick: Ball verloren, Rest abschneiden und aufhoeren
+      if (V.tr.length >= 7) { const k = kappen(V.tr.slice(-13).map(p => p)); if (k.length < Math.min(13, V.tr.length)) { V.grund = 'Knick ' + f; V.tr.splice(V.tr.length - (Math.min(13, V.tr.length) - k.length)); break; } }
+      if (o.onProgress) o.onProgress('spur', V.schritte, maxB);
+    } }
+  const tr = V.tr;
+  if (tr.length < 4) return { error: 'spur', treff, unsicher };
+  return { treff, track: tr, T, dup, zeit, t0, ruhe: ref0, s0, unsicher, d0, w: B0.w, h: B0.h, tVon };
+}
+function spLoese(A, b) {
+  const n = b.length, M = A.map((r, i) => [...r, b[i]]);
+  for (let c = 0; c < n; c++) {
+    let piv = c; for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[piv][c])) piv = r;
+    [M[c], M[piv]] = [M[piv], M[c]];
+    if (Math.abs(M[c][c]) < 1e-300) return new Array(n).fill(0);
+    for (let r = 0; r < n; r++) if (r !== c) { const fct = M[r][c] / M[c][c]; for (let k = c; k <= n; k++) M[r][k] -= fct * M[c][k]; }
+  }
+  return M.map((r, i) => r[n] / r[i]);
+}
+// Glatte Linie in Bezugskoordinaten: Ruhestelle -> Messpunkte (lokal quadratisch geglaettet) -> kurze Fortsetzung.
+// Liefert [{ t, X, Y, fort }] mit feiner Zeitteilung.
+function spLinie(sp) {
+  const tr = sp.track.slice();
+  // Ausreisser: Punkte weit neben der lokalen Kurve entfernen
+  const lok = (pts, t, half) => {
+    const sel = pts.filter(p => Math.abs(p.t - t) <= half);
+    if (sel.length < 3) return null;
+    const g = sel.length >= 5 ? 2 : 1, n = g + 1;
+    const fit = key => { const A = Array.from({ length: n }, () => new Array(n).fill(0)), b = new Array(n).fill(0);
+      for (const p of sel) { const x = p.t - t, w = 1 - (Math.abs(x) / (half + 1)) ** 3, row = [1, x, x * x].slice(0, n); for (let i = 0; i < n; i++) { b[i] += w * row[i] * p[key]; for (let j = 0; j < n; j++) A[i][j] += w * row[i] * row[j]; } }
+      for (let i = 0; i < n; i++) A[i][i] += 1e-6; return spLoese(A, b); };
+    return { X: fit('X'), Y: fit('Y') };
+  };
+  const halb = p => Math.max(3, Math.min(10, 0.15 * (p.t - sp.t0) + 3));
+  let pts = tr;
+  for (let it = 0; it < 2; it++) {
+    const res = pts.map(p => { const L = lok(pts.filter(q => q !== p), p.t, halb(p)); return L ? Math.hypot(L.X[0] - p.X, L.Y[0] - p.Y) : 0; });
+    const s = res.slice().sort((a, b) => a - b), m = s[s.length >> 1];
+    const neu = pts.filter((p, i) => res[i] <= Math.max(2.5, 4 * m) + 0.3 * p.d);
+    if (neu.length === pts.length || neu.length < 4) break;
+    pts = neu;
+  }
+  const out = [{ t: sp.t0, X: sp.ruhe[0], Y: sp.ruhe[1], fort: false }];
+  const tA = pts[0].t, tE = pts[pts.length - 1].t;
+  // vom Ruhepunkt gerade zum ersten (geglaetteten) Punkt
+  const L0 = lok(pts, tA, halb(pts[0])) || { X: [pts[0].X], Y: [pts[0].Y] };
+  for (let t = tA, dt = 0.25; t <= tE + 1e-9; t += dt) {
+    const L = lok(pts, t, halb({ t })); if (!L) continue;
+    out.push({ t, X: L.X[0], Y: L.Y[0], fort: false });
+  }
+  if (out.length < 2) out.push({ t: tA, X: L0.X[0], Y: L0.Y[0], fort: false });
+  // Fortsetzung: Bahn der letzten Punkte ein Stueck weiterfuehren (hoechstens 30 % der gemessenen Zeit)
+  const ende = pts.slice(-Math.min(12, pts.length));
+  if (ende.length >= 5) {
+    const tl = ende[ende.length - 1].t, n = 3;
+    const fit = key => { const A = Array.from({ length: n }, () => new Array(n).fill(0)), b = new Array(n).fill(0);
+      for (const p of ende) { const x = p.t - tl, row = [1, x, x * x]; for (let i = 0; i < n; i++) { b[i] += row[i] * p[key]; for (let j = 0; j < n; j++) A[i][j] += row[i] * row[j]; } }
+      for (let i = 0; i < n; i++) A[i][i] += 1e-6; return spLoese(A, b); };
+    const fx = fit('X'), fy = fit('Y'), dauer = Math.min(0.3 * (tl - sp.t0), 40);
+    const last = out[out.length - 1];
+    const off = [last.X - fx[0], last.Y - fy[0]];
+    for (let x = 0.25; x <= dauer; x += 0.25) {
+      // die Kruemmung nur halb so stark weiterfuehren (bleibt glaubwuerdig, auch wenn der Fit am Ende wackelt)
+      const X = fx[0] + fx[1] * x + 0.5 * fx[2] * x * x + off[0], Y = fy[0] + fy[1] * x + 0.5 * fy[2] * x * x + off[1];
+      out.push({ t: tl + x, X, Y, fort: true });
+    }
+  }
+  return out;
+}
+
 // ===== CORE END =====
 
 // ===== Oberflaeche =====
@@ -1049,8 +1594,8 @@ $('file').addEventListener('change', async e => {
   status('Suche den Ball …');
   zoneInfo(); drawView();
   const found = await autoBall();
-  if (found) { status('Ball gefunden – werte aus …'); runAnalysis(null); }
-  else { $('bildDetails').open = true; status('Ball nicht automatisch gefunden. Unter „Bild, Ball und Abschlagzone“ den Ball antippen und „Ball verfolgen“. ' + autoInfo, true); }
+  if (found) { status('Ball gefunden – werte aus …'); auswerten(null); }
+  else { $('bildDetails').open = true; status(`Ball nicht automatisch gefunden. Unter „Bild, Ball und Abschlagzone“ ein Bild vor dem Schlag wählen, den Ball antippen und „${modus === 'spur' ? 'Ballspur zeichnen' : 'Ball verfolgen'}“. ` + autoInfo, true); }
 });
 
 $('slider').addEventListener('input', e => gotoFrame(+e.target.value));
@@ -1219,6 +1764,9 @@ async function autoBall() {
     // (Ball im Schatten hebt sich oft nur schwach vom Rasen ab).
     // ---- 1) Flugsuche: erst den Schlag finden (staerkste Bewegung), dort die aufsteigende Spur, dann zurueck zur Ruhestelle
     let flug = null, flugInfo = 'Flugsuche: ';
+    // Im Modus „Nur Ballspur“ alle Stellen mit Bewegung pruefen: aus der Hand gefilmt ist die staerkste Bewegung
+    // nicht unbedingt der Schlag (Schwenken, Gehen). Welcher Fund wirklich ein Ballflug ist, entscheidet die Verfolgung.
+    const flugAlle = [];
     {
       const bew = []; let vor = await grabSmall(0);
       for (let k = step; k < nFrames; k += step) {
@@ -1231,7 +1779,7 @@ async function autoBall() {
       const spitzen = [];
       for (const b of bew) { if (b.v < 0.4) break; if (spitzen.some(o => Math.abs(o.k - b.k) < 20 * step)) continue; spitzen.push(b); if (spitzen.length >= 4) break; }
       let ketten = 0, letzte = null;
-      for (let si = 0; si < spitzen.length && !flug; si++) {
+      for (let si = 0; si < spitzen.length && (!flug || modus === 'spur'); si++) {
         const pk = spitzen[si];
         const a = Math.max(2 * step, pk.k - 6 * step), b = Math.min(nFrames - 1, pk.k + 4 * step);
         status(`Suche den Ballflug … (Stelle ${si + 1} von ${spitzen.length})`);
@@ -1245,8 +1793,9 @@ async function autoBall() {
         const ru = ruheAufLinie(ke, await grabSmall(f1 - 5 * step), await grabSmall(f1 - 4 * step), await grabSmall(f1 + step), await grabSmall(f1 + 3 * step), w, h);
         if (!ru) continue;
         const c = { ...ru.c, y: ru.c.yBall, dFull: ru.c.dm / sc, rund: ru.c.a / (Math.PI * ru.c.r * ru.c.r), weg: true };
-        flug = { score: 1e9, k: Math.max(0, f1 - 4 * step), c, x: c.x / sc, y: c.y / sc };
-        flugInfo += `aufsteigende Spur aus ${ke.tr.length} Punkten ab Bild ${f1}, Ruhestelle auf der Linie gefunden.`;
+        const fu = { score: 1e9 - si, k: Math.max(0, f1 - 4 * step), c, x: c.x / sc, y: c.y / sc };
+        flugAlle.push(fu);
+        if (!flug) { flug = fu; flugInfo += `aufsteigende Spur aus ${ke.tr.length} Punkten ab Bild ${f1}, Ruhestelle auf der Linie gefunden.`; }
       }
       if (!flug) flugInfo += !spitzen.length ? 'keine Bewegung im Video.' : !ketten ? `keine aufsteigende Spur an ${spitzen.length} Stellen mit Bewegung.` : `aufsteigende Spur (${letzte.tr.length} Punkte ab Bild ${letzte.tr[0].f}), aber keine Ruhestelle auf der Linie.`;
       cache.clear();
@@ -1299,7 +1848,7 @@ async function autoBall() {
     }
     const empfindlich = kTh < 18;
     autoInfo = `Suche: ${z.bilder} Zeitpunkte, ${z.flecken} runde Flecken, davon ${z.bewegt} nicht ruhig, ${z.nichtWeg} nicht verschwunden; ${z.wegF || 0} verschwundene Flecken in Ballgröße; ${z.kandidaten} mögliche Treffer. Stärkste Bildänderung ${z.bew.toFixed(1)}, Sprünge ohne Antwort ${seekTimeouts - to0}, Dauer ${Math.round((Date.now() - t0) / 1000)} s.`;
-    if (flug) { alle = [flug]; best = flug; autoInfo = flugInfo; } else autoInfo = flugInfo + ' ' + autoInfo;
+    if (flug) { alle = flugAlle.length ? flugAlle : [flug]; best = flug; autoInfo = flugInfo + (flugAlle.length > 1 ? ` ${flugAlle.length} Stellen mit Ballflug-Verdacht.` : ''); } else autoInfo = flugInfo + ' ' + autoInfo;
     if (!best) { await gotoFrame(2); return false; }
     if (empfindlich) autoInfo += ' Gefunden erst mit empfindlicher Suche (schwacher Kontrast).';
     // Alle Kandidaten behalten (nach Wertung, ohne Doppelte an derselben Stelle);
@@ -1416,7 +1965,7 @@ function tapAt(clientX, clientY) {
     zoneInfo(); drawView();
     status('Abschlagzone gespeichert. Suche den Ball darin …');
     autoBall().then(found => {
-      if (found) { status('Ball in der Abschlagzone gefunden – werte aus …'); runAnalysis(null); }
+      if (found) { status('Ball in der Abschlagzone gefunden – werte aus …'); auswerten(null); }
       else status('Kein Ball in der Abschlagzone gefunden. ' + autoInfo, true);
     });
     return;
@@ -1425,14 +1974,14 @@ function tapAt(clientX, clientY) {
     if (cur <= lastTreff) { status(`Ein Bild nach dem Treffmoment wählen (nach Bild ${lastTreff}).`, true); return; }
     const sb = refineBall(tx, ty);
     mode = 'start';
-    runAnalysis({ f: cur, x: sb.x, y: sb.y, d: Math.min(sb.d, ball.d) });
+    auswerten({ f: cur, x: sb.x, y: sb.y, d: Math.min(sb.d, ball.d) });
     return;
   }
   const b = refineBall(tx, ty);
   autoCands = [];
   ball = { x: b.x, y: b.y, d: b.d, frame: cur };
   drawView(); updateBallInfo();
-  status(b.unsure ? 'Ball nicht eindeutig erkannt. Genauer tippen oder Kreis mit − / + anpassen.' : 'Ball markiert. Passt der Kreis, auf „Ball verfolgen“ tippen.', b.unsure);
+  status(b.unsure ? 'Ball nicht eindeutig erkannt. Genauer tippen oder Kreis mit − / + anpassen.' : `Ball markiert. Passt der Kreis, auf „${modus === 'spur' ? 'Ballspur zeichnen' : 'Ball verfolgen'}“ tippen.`, b.unsure);
 }
 view.addEventListener('click', e => { if (klickSperre) { klickSperre = false; return; } tapAt(e.clientX, e.clientY); });
 
@@ -1528,7 +2077,7 @@ $('diag').addEventListener('click', async () => {
 });
 
 let mode = 'start', lastTreff = null;
-$('run').addEventListener('click', () => { mode = 'start'; runAnalysis(null); });
+$('run').addEventListener('click', () => { mode = 'start'; auswerten(null); });
 // Fuehrt die Spur zum markierten Ball zurueck? (Gerade durch die ersten Punkte, verlaengert bis zum Treffmoment)
 function rueckOf(out, cx0, cy0) {
   const q = out.track.slice(0, Math.min(6, out.track.length)), n = q.length;
@@ -1657,6 +2206,10 @@ async function runAnalysis(seed) {
       // Fallen sehr viele Punkte weg, stimmen eher die Zeitstempel nicht als das Video
       if (ded.length >= 4 && doppelt <= 0.25 * out.track.length) { out.track = ded; zeitEcht = true; } else doppelt = 0;
     } }
+  // Wechselt das Video innerhalb der Spur zwischen Zeitlupe und Echtzeit? Dann die Zeiten je Bild anpassen.
+  const zs = zeitStufen(out.track, out.treff, fpsReal, num('fpsDatei') || 30, f, d0, [cx0, cy0]);
+  const zsText = !zs ? 'nicht pruefbar' : !zs.gemischt ? 'durchgehend Zeitlupe' : `Beginn in ${zs.beginn}` + (zs.wechsel.length ? ', ' + zs.wechsel.map(w => `ab Bild ${w.bild} ${w.nach}`).join(', ') : ' (ganze Spur)');
+  if (zs && zs.gemischt) out.track = out.track.map((p, k) => ({ ...p, t: zs.t[k] }));
   const fit = anpassen(out.track, out.treff, fpsReal, f, cx, cy, al, B, vF);
   const rueck = rueckOf(out, cx0, cy0);
   const tt = tiefeTempo(out.track, fit.t, f, d0, fpsReal);
@@ -1710,6 +2263,7 @@ async function runAnalysis(seed) {
     `Unsicherheit: Abschuss ±${de(uTh)}°, Richtung ±${de(uPh)}°${vF ? '' : `, Speed ±${de(uV * 100, 0)} %`}, Carry ${de(cLo, 0)}–${de(cHi, 0)} m`,
     `Flug-Schaetzung: Carry ${de(fl.carry, 0)} m, seitlich ${de(Math.abs(fl.side), 1)} m ${fl.side > 0 ? 'rechts' : 'links'}, Scheitel ${de(fl.apex, 1)} m`,
     `Restfehler: ${de(fit.rms)} px (Position), ${de(fit.rmsD)} px (Ballgroesse), Groessenfaktor ${de(fit.gsc, 2)}, Zeitversatz ${de(fit.dtFrames || 0, 1)} Bilder, Zeitstempel ${zeitEcht ? 'echt' : 'berechnet'}${doppelt ? `, ${doppelt} doppelte Bilder entfernt` : ''}`,
+    `Zeitlupe/Echtzeit in der Spur: ${zsText}${zs && zs.gemischt ? ' – Zeiten je Bild angepasst' : ''}`,
     `Zeitbasis-Pruefung: ${tt ? `Ball entfernt sich laut Groessenabnahme um ${de(tt.proBild, 2)} m pro Bild (${de(tt.v * 3.6, 0)} km/h bei ${de(fpsReal, 0)} B/s; Zeitlupe bis ca. 0,35, Echtzeit ab ca. 0,7)` : 'nicht moeglich (Ball zu klein)'}`,
     `Spur zurueckverlaengert zum Treffmoment: ${Math.round(rueck)} px neben dem markierten Ball (${de(rueck / d0, 1)} Balldurchmesser)`,
     'Punkte (Bild, ms, x, y, Durchmesser px):',
@@ -1721,12 +2275,13 @@ async function runAnalysis(seed) {
   const neig = al * 180 / Math.PI;
   const vFit = (vF || fit.p[2]) * 3.6;
   const fDat = num('fpsDatei') || 30;
-  if (tt && tt.proBild > 0.5) status(`Achtung: Die Zeitbasis passt nicht. Der Ball entfernt sich um ${de(tt.proBild, 1)} m pro Bild – bei ${de(fpsReal, 0)} B/s wären das ${de(tt.v * 3.6, 0)} km/h, bei ${de(fDat, 0)} B/s ${de(tt.v * 3.6 * fDat / fpsReal, 0)} km/h. Der Treffer liegt sehr wahrscheinlich nicht im verlangsamten Teil der Zeitlupe. In der Fotos-App unter „Bearbeiten“ den Zeitlupenbereich über das ganze Video ziehen und neu laden. Werte nicht verwenden.`, true);
+  if (tt && tt.proBild > 0.5 && !(zs && zs.gemischt)) status(`Achtung: Die Zeitbasis passt nicht. Der Ball entfernt sich um ${de(tt.proBild, 1)} m pro Bild – bei ${de(fpsReal, 0)} B/s wären das ${de(tt.v * 3.6, 0)} km/h, bei ${de(fDat, 0)} B/s ${de(tt.v * 3.6 * fDat / fpsReal, 0)} km/h. Der Treffer liegt sehr wahrscheinlich nicht im verlangsamten Teil der Zeitlupe. In der Fotos-App unter „Bearbeiten“ den Zeitlupenbereich über das ganze Video ziehen und neu laden. Werte nicht verwenden.`, true);
   else if (!vF && (vFit > 320 || vFit < 40)) status(`Achtung: Die Ballspeed (${de(vFit, 0)} km/h) ist unrealistisch. Meist liegt der Treffer nicht im verlangsamten Teil der Zeitlupe (in der Fotos-App den Zeitlupenbereich über das ganze Video ziehen) oder die Bildrate stimmt nicht. Werte nicht verwenden.`, true);
   else if (rueck > 2 * d0) status(`Achtung: Die Spur führt nicht zum markierten Ball zurück (${de(rueck / d0, 1)} Balldurchmesser daneben). Entweder ist ein anderer Ball markiert oder die Spur folgt etwas anderem. Werte nicht verwenden.`, true);
   else if (abIn > 0 && (hfovEff < 45 || hfovEff > 90)) status(`Achtung: Aus Abstand und Ballgröße ergibt sich ein Bildwinkel von ${de(hfovEff, 0)}° – unwahrscheinlich. Abstand nachmessen oder prüfen, ob der blaue Kreis genau um den Ball liegt.`, true);
   else if (neig < -50 || neig > 30) status(`Achtung: Kamera-Neigung ${de(neig)}° ist unwahrscheinlich. Höhe (Linse über Ballmitte, z. B. 0,2) und Abstand prüfen.`, true);
   else if (fit.gsc <= 0.71 || fit.gsc >= 1.49) status(`Achtung: Der Größenfaktor (${de(fit.gsc, 2)}) liegt an der Grenze. Ballgröße und Bahn passen nicht zusammen – Ballmarkierung, Abstand oder Zeitbasis prüfen. Speed und Carry nicht verwenden.`, true);
+  else if (zs && zs.gemischt) status(`Das Video läuft in der Ballspur nicht durchgehend in Zeitlupe: ${zsText}. Die Zeiten sind je Bild angepasst (Güte ${guete}). Sicherer ist es, in der Fotos-App den Zeitlupenbereich über das ganze Video zu ziehen.`, guete === 'unsicher');
   else if (guete === 'unsicher') status(`Messung unsicher: nur ${fit.nGenutzt} brauchbare Ballpositionen über ${de(fit.dauer, 2)} s Flug. Richtung und Abschuss sind grobe Werte, Speed und Carry nicht verwenden.`, true);
   else status(`Fertig (Güte ${guete}): ${fit.nGenutzt} Ballpositionen gewertet${fit.nAus ? `, ${fit.nAus} Ausreißer verworfen` : ''}, Restfehler ${de(fit.rms)} px.`);
   lastTreff = out.treff;
@@ -1780,7 +2335,7 @@ $('fix').addEventListener('click', async () => {
   mode = 'seed'; $('bildDetails').open = true;
   document.querySelector('.frame').scrollIntoView({ behavior: 'auto', block: 'center' });
   await gotoFrame(lastTreff + 6);
-  status(`Korrigieren: ein Bild nach dem Treffer suchen (ab Bild ${lastTreff + 1}), auf dem der Ball klar vom Schläger getrennt ist, und auf den Ball tippen.`);
+  status(`Korrigieren: ein Bild nach dem Treffer suchen (ab Bild ${lastTreff + 1}), auf dem der Ball klar vom Schläger getrennt ist, und auf den fliegenden Ball tippen.`);
 });
 function cssVar(n, d) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim() || d; }
 
@@ -1850,6 +2405,174 @@ $('copy').addEventListener('click', async () => {
   setTimeout(() => { $('copy').textContent = 'Werte kopieren'; }, 2500);
 });
 
+// ===== Nur Ballspur: Moduswahl, Auswertung, Video =====
+let modus = store.get('modus', 'mess') === 'spur' ? 'spur' : 'mess';
+function setModus(m) {
+  modus = m; store.set('modus', m);
+  document.body.classList.toggle('nurSpur', m === 'spur');
+  $('mMess').setAttribute('aria-checked', m === 'mess'); $('mSpur').setAttribute('aria-checked', m === 'spur');
+  $('kopfText').textContent = m === 'spur'
+    ? 'Golfschlag aus beliebiger Richtung laden – die App findet den Ball, rechnet das Wackeln der Kamera heraus und zeichnet die Ballspur ins Video.'
+    : 'Zeitlupe von hinten laden – die App findet den Ball, verfolgt den Flug und zeichnet die Flugbahn ein.';
+  $('hint1').textContent = m === 'spur'
+    ? 'Zeitlupe mit der Kamera-App aufnehmen – von hinten, von der Seite oder schräg, gern auch aus der Hand. Am besten das Original aus der Fotos-App wählen (nicht über Messenger verschickt). Es werden keine Weiten berechnet.'
+    : 'Zeitlupe (240 B/s) mit der Kamera-App aufnehmen: Kamera 1,5–3 m hinter dem Ball, tief, Bildmitte aufs Ziel. Dann hier auswählen – der Rest läuft automatisch.';
+  $('run').textContent = m === 'spur' ? 'Ballspur zeichnen' : 'Ball verfolgen';
+  $('fix').textContent = m === 'spur' ? 'Falsche Spur? Ball im Flug antippen' : 'Schläger erwischt? Korrigieren';
+  $('copy').textContent = m === 'spur' ? 'Angaben kopieren' : 'Werte kopieren';
+  $('result').hidden = true;
+}
+$('mMess').addEventListener('click', () => { if (!busy) setModus('mess'); });
+$('fix2').addEventListener('click', () => $('fix').click());
+$('mSpur').addEventListener('click', () => { if (!busy) setModus('spur'); });
+setModus(modus);
+function auswerten(seed) { return modus === 'spur' ? runSpur(seed) : runAnalysis(seed); }
+
+let spurG = null;
+async function runSpur(seed) {
+  if (!ball || busy) return;
+  busy = true; enable(false); $('result').hidden = true;
+  // Rechenaufloesung: lange Seite hoechstens 1280 Pixel (schnell genug, und der Ball bleibt gross genug)
+  const sc = Math.min(1, 1280 / Math.max(W, H)), ww = Math.round(W * sc), hh = Math.round(H * sc);
+  const holen = async n => {
+    await seekFrame(n);
+    if (work.width !== ww || work.height !== hh) { work.width = ww; work.height = hh; }
+    wctx.drawImage(video, 0, 0, W, H, 0, 0, ww, hh);
+    return spBild(wctx.getImageData(0, 0, ww, hh).data, ww, hh);
+  };
+  const kands = (!seed && ball.auto && autoCands.length > 1) ? autoCands.slice(0, 4) : [ball];
+  let sp = null, fehler = null;
+  for (let i = 0; i < kands.length; i++) {
+    const b = kands[i], pre = kands.length > 1 ? ` (Ball ${i + 1} von ${kands.length})` : '';
+    let r;
+    try {
+      r = await spurAnalyse({
+        holen, nFrames, behalten: 26, maxBilder: 600,
+        ball: { x: b.x * sc, y: b.y * sc, d: Math.max(3, b.d * sc), frame: b.frame },
+        seed: seed ? { f: seed.f, x: seed.x * sc, y: seed.y * sc, d: seed.d * sc } : null,
+        treff: seed ? lastTreff : null, treffSuche: b.auto ? 150 : 900,
+        onProgress: (ph, a, bb) => {
+          if (ph === 'treff') { status(`Suche den Schlag … Bild ${b.frame + a}${pre}`); progress(Math.min(0.4, 0.4 * a / Math.max(1, bb))); }
+          else if (ph === 'start' || ph === 'pruef') { status(`Suche den Ball nach dem Schlag …${pre}`); progress(0.45); }
+          else if (ph === 'spur') { status(`Verfolge den Ball … ${a} Bilder${pre}`); progress(Math.min(0.95, 0.5 + 0.45 * a / 200)); }
+        }
+      });
+    } catch (e) { r = { error: 'fail' }; }
+    if (r.error) { if (!fehler || r.error === 'spur') { fehler = r.error; if (r.treff != null) { lastTreff = r.treff; ball = b; } } continue; }
+    if (!sp || r.track.length > sp.track.length) { sp = r; ball = b; }
+    if (sp.track.length >= 30) break;   // klar ein Ballflug
+  }
+  progress(null);
+  busy = false; enable(true); updateBallInfo();
+  // Automatisch gefundener Ball, aber kaum Spur: lieber nachfragen als eine falsche Linie zeigen
+  if (sp && !seed && ball.auto && sp.track.length < 20) {
+    sp = null; fehler = 'auto'; ball = null; updateBallInfo();
+    await gotoFrame(0);
+    $('bildDetails').open = true;
+    document.querySelector('.frame').scrollIntoView({ behavior: 'auto', block: 'center' });
+    status('Den Ball nicht sicher gefunden. Bitte ein Bild vor dem Schlag wählen, auf den liegenden Ball tippen und „Ballspur zeichnen“.', true);
+    return;
+  }
+  if (!sp) {
+    await gotoFrame(cur);
+    $('bildDetails').open = true;
+    if (fehler === 'treff') status('Kein Schlag gefunden: Die markierte Stelle ändert sich nicht. Prüfen, ob der Kreis genau um den ruhenden Ball liegt und das Bild vor dem Schlag ist.', true);
+    else if (fehler === 'spur' && lastTreff != null) {
+      // gleich in den Antipp-Modus: der Nutzer zeigt den Ball im Flug, ab da wird verfolgt
+      mode = 'seed'; drawView(); updateBallInfo();
+      document.querySelector('.frame').scrollIntoView({ behavior: 'auto', block: 'center' });
+      await gotoFrame(Math.min(nFrames - 1, lastTreff + 6));
+      status(`Der Schlag ist gefunden (Bild ${lastTreff}), der fliegende Ball aber nicht sicher. Ein Bild kurz danach wählen, auf dem der Ball frei zu sehen ist, und auf den Ball tippen.`, true);
+    }
+    else status('Die Auswertung ist abgebrochen. Video neu laden und noch einmal versuchen.', true);
+    return;
+  }
+  const linie = spLinie(sp);
+  lastTreff = sp.treff;
+  // Angaben fuer Details und Kopieren
+  let maxV = 0, maxR = 0;
+  for (const [, M] of sp.T) { maxV = Math.max(maxV, Math.hypot(M[2], M[3]) / sc); maxR = Math.max(maxR, Math.abs(Math.atan2(M[1], M[0])) * 180 / Math.PI); }
+  const tr = sp.track, nFort = linie.filter(p => p.fort).length;
+  lastText = [
+    '=== Birdino Ballspur – nur Ballspur ===',
+    `Video: ${W}x${H}, Datei ${de(num('fpsDatei') || 30, 0)} B/s, gerechnet in ${ww}x${hh}`,
+    `Ball in Ruhe: Bild ${ball.frame}, (${Math.round(ball.x)}, ${Math.round(ball.y)}), ${Math.round(ball.d)} px`,
+    `Schlag (Treffmoment): Bild ${sp.treff}`,
+    `Ball gefunden in ${tr.length} Bildern (Bild ${tr[0].f} bis ${tr[tr.length - 1].f})${nFort ? ', Linie danach kurz fortgesetzt' : ''}`,
+    `Kamerabewegung: bis ${de(maxV, 0)} px verschoben, bis ${de(maxR, 1)}° gedreht${sp.unsicher ? `, ${sp.unsicher} Bilder mit unsicherem Ausgleich` : ''}`,
+    'Punkte (Bild, x, y in Videopixeln):',
+    ...tr.map(p => `  ${p.f}, ${de(p.x / sc)}, ${de(p.y / sc)}`)
+  ].join('\n');
+  $('details').textContent = lastText;
+  spurG = { spur: true, sp, linie, sc };
+  if (tr.length < 10) { spurG.hinweis = `Fertig, aber der Ball war nur in ${tr.length} Bildern zu finden – die Linie ist kurz. Passt sie nicht, mit „Falsche Spur? Ball im Flug antippen“ korrigieren. Video und Bild sind gespeichert.`; spurG.hinweisFehler = true; }
+  else spurG.hinweis = `Fertig – Ballspur über ${tr.length} Bilder. Video und Bild sind unter „Meine Schläge“ gespeichert. Folgt die Linie nicht dem Ball: „Falsche Spur? Ball im Flug antippen“.`;
+  await spurStandbild(spurG);
+  $('tracerVid').hidden = true; $('result').hidden = false;
+  $('result').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  await makeAndSave(spurG);
+}
+// Linie in ein Bild zeichnen: o = Zeichenflaeche, n = Videobild (fuer die Kameralage), k = Massstab Rechen- -> Zeichenpixel
+function spurZeichnen(o, g, n, tBis, mitFort, k, lw) {
+  const { sp, linie } = g, Mi = spInv(sp.T.get(n) || SP_ID);
+  const pts = [];
+  for (let i = 0; i < linie.length; i++) {
+    const p = linie[i];
+    if (p.fort && !mitFort) break;
+    if (p.t <= tBis) { const q = spAnw(Mi, p.X, p.Y); pts.push([q[0] * k, q[1] * k]); continue; }
+    // Zwischenstueck bis zum aktuellen Zeitpunkt (die Linie waechst mit dem Ball)
+    if (i > 0) { const a = linie[i - 1], u = (tBis - a.t) / Math.max(1e-6, p.t - a.t), q = spAnw(Mi, a.X + (p.X - a.X) * u, a.Y + (p.Y - a.Y) * u); pts.push([q[0] * k, q[1] * k]); }
+    break;
+  }
+  if (pts.length < 2) return;
+  const weg = () => { o.beginPath(); pts.forEach((q, i) => i ? o.lineTo(q[0], q[1]) : o.moveTo(q[0], q[1])); o.stroke(); };
+  o.lineCap = 'round'; o.lineJoin = 'round';
+  o.strokeStyle = 'rgba(240,138,36,0.35)'; o.lineWidth = lw * 2.6; weg();
+  o.strokeStyle = '#F08A24'; o.lineWidth = lw; weg();
+  o.strokeStyle = 'rgba(255,240,215,0.9)'; o.lineWidth = lw * 0.35; weg();
+  const e = pts[pts.length - 1]; o.fillStyle = '#FFFFFF'; o.beginPath(); o.arc(e[0], e[1], lw * 0.75, 0, Math.PI * 2); o.fill();
+}
+const spurEnde = g => Math.min(nFrames - 1, Math.max(...g.sp.T.keys()), g.sp.track[g.sp.track.length - 1].f + 20);
+// Standbild: letztes Bild der Spur mit ganzer Linie
+async function spurStandbild(g) {
+  const so = Math.min(1, 1280 / Math.max(W, H)), w = Math.round(W * so), h = Math.round(H * so), n = spurEnde(g);
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const o = c.getContext('2d');
+  await seekFrame(n); o.drawImage(video, 0, 0, w, h);
+  spurZeichnen(o, g, n, Infinity, true, w / W / g.sc, Math.max(4, w / 110));
+  $('tracerImg').src = c.toDataURL('image/jpeg', 0.88);
+}
+// Video: Zeitlupe mit mitwachsender Ballspur, danach kurz stehendes Bild mit der ganzen Linie
+async function spurVideo(g, onProg) {
+  const { sp, linie } = g;
+  const so = Math.min(1, 1280 / Math.max(W, H)), w = Math.round(W * so / 2) * 2, h = Math.round(H * so / 2) * 2, fps = 30;
+  const k = w / W / g.sc, lw = Math.max(4, w / 110);
+  const n0 = Math.max(sp.s0, sp.treff - 45), n1 = spurEnde(g);
+  const nVid = n1 - n0 + 1, holdN = Math.round(2.5 * fps), total = nVid + holdN;
+  const enc = await makeEncoder(w, h, fps);
+  if (!enc) return null;
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const o = c.getContext('2d');
+  const plain = document.createElement('canvas'); plain.width = w; plain.height = h; const po = plain.getContext('2d');
+  const gemessenEnde = Math.max(...linie.filter(p => !p.fort).map(p => p.t)), fortEnde = linie[linie.length - 1].t;
+  const marke = () => { const fs = Math.round(w / 34); o.font = `600 ${fs}px Barlow, system-ui, sans-serif`; o.fillStyle = 'rgba(255,255,255,0.8)';
+    o.textBaseline = 'bottom'; o.fillText('Birdino Ballspur', fs * 0.8, h - fs * 0.8); };
+  for (let i = 0; i < total; i++) {
+    if (i < nVid) {
+      const n = n0 + i; await seekFrame(n);
+      o.drawImage(video, 0, 0, w, h);
+      if (i === nVid - 1) po.drawImage(video, 0, 0, w, h);
+      if (n > sp.treff) spurZeichnen(o, g, n, Math.min(sp.tVon(n), gemessenEnde), false, k, lw);
+    } else {
+      o.drawImage(plain, 0, 0);
+      const p = Math.min(1, (i - nVid) / (holdN * 0.6)), e = 1 - Math.pow(1 - p, 3);
+      spurZeichnen(o, g, n1, gemessenEnde + (fortEnde - gemessenEnde) * e, true, k, lw);
+    }
+    marke();
+    await enc.add(c, i);
+    if (onProg && i % 3 === 0) onProg(i / total);
+  }
+  return await enc.finish();
+}
+
 // ===== Tracer-Video, Schlagliste, Teilen (PWA) =====
 const DB = {
   db: null,
@@ -1876,7 +2599,7 @@ const DB = {
 };
 
 const datumText = ms => new Date(ms).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
-const werteText = w => `${de(w.abschuss)}° Abschuss · ${de(Math.abs(w.richtung))}° ${Math.abs(w.richtung) < 0.05 ? 'gerade' : (w.richtung > 0 ? 'rechts' : 'links')} · ${de(w.carry, 0)} m Carry`;
+const werteText = w => w.nurSpur ? `Ballspur · ${w.punkte} Ballpositionen` : `${de(w.abschuss)}° Abschuss · ${de(Math.abs(w.richtung))}° ${Math.abs(w.richtung) < 0.05 ? 'gerade' : (w.richtung > 0 ? 'rechts' : 'links')} · ${de(w.carry, 0)} m Carry`;
 
 async function teilen(blob, name) {
   const file = new File([blob], name, { type: blob.type });
@@ -2006,21 +2729,21 @@ async function makeAndSave(g) {
   const tv = $('tracerVid');
   aktVideo = null; $('shareVid').disabled = true; tv.hidden = true;
   if (tv.src) { URL.revokeObjectURL(tv.src); tv.removeAttribute('src'); }
-  const th = g.fit.p[0] * 180 / Math.PI, ph = g.fit.p[1] * 180 / Math.PI;
-  const werte = { abschuss: th, richtung: ph, speed: (g.vF || g.fit.p[2]) * 3.6, speedRadar: !!g.vF, carry: g.fl.carry, seite: g.fl.side, scheitel: g.fl.apex };
+  const werte = g.spur ? { nurSpur: true, punkte: g.sp.track.length } : (() => { const th = g.fit.p[0] * 180 / Math.PI, ph = g.fit.p[1] * 180 / Math.PI;
+    return { abschuss: th, richtung: ph, speed: (g.vF || g.fit.p[2]) * 3.6, speedRadar: !!g.vF, carry: g.fl.carry, seite: g.fl.side, scheitel: g.fl.apex }; })();
   aktBild = await (await fetch($('tracerImg').src)).blob();
   let id = null;
   try { id = await DB.put({ datum: Date.now(), werte, details: lastText, bild: aktBild, video: null }); renderShots(); } catch (e) {}
   busy = true; enable(false);
   try {
     status('Erstelle das Tracer-Video …');
-    const vb = await tracerVideo(g, p => progress(p));
+    const vb = g.spur ? await spurVideo(g, p => progress(p)) : await tracerVideo(g, p => progress(p));
     progress(null);
     if (vb) {
       aktVideo = vb; tv.src = URL.createObjectURL(vb); tv.hidden = false; $('shareVid').disabled = false;
       tv.play().catch(() => {});
       if (id != null) { const rec = await DB.get(id); if (rec) { rec.video = vb; await DB.put(rec); } renderShots(); }
-      status('Fertig – Video, Bild und Werte sind unter „Meine Schläge“ gespeichert.');
+      status(g.spur ? (g.hinweis || 'Fertig – Video und Bild sind unter „Meine Schläge“ gespeichert.') : 'Fertig – Video, Bild und Werte sind unter „Meine Schläge“ gespeichert.', !!(g.spur && g.hinweisFehler));
     } else status('Dieses Gerät kann kein Video erstellen. Bild und Werte sind gespeichert.');
   } catch (e) {
     progress(null); status('Das Video konnte nicht erstellt werden. Bild und Werte sind gespeichert.', true);
@@ -2055,7 +2778,7 @@ async function openShot(id) {
   const s = await DB.get(id); if (!s) return;
   dlgShot = s;
   $('dlgT').textContent = datumText(s.datum);
-  $('dlgW').textContent = werteText(s.werte) + ` · ${de(s.werte.speed, 0)} km/h${s.werte.speedRadar ? ' (Radar)' : ''}`;
+  $('dlgW').textContent = werteText(s.werte) + (s.werte.nurSpur ? '' : ` · ${de(s.werte.speed, 0)} km/h${s.werte.speedRadar ? ' (Radar)' : ''}`);
   $('dlgD').textContent = s.details || '';
   const dv = $('dlgVid'), di = $('dlgImg');
   if (dv.src) URL.revokeObjectURL(dv.src);
