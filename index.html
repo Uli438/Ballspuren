@@ -1484,27 +1484,51 @@ function spFlug(sp, linie, o) {
   const gem = linie.filter(p => !p.fort), E = gem[gem.length - 1];
   let yA = Infinity; for (const q of bild) yA = Math.min(yA, q[1]);
   const yL = bild[bild.length - 1][1];
-  // Richtung am Ende ueber die letzten ~15 Pixel Weg (unabhaengig von der Zeitbasis)
-  let j = gem.length - 1; while (j > 0 && Math.hypot(gem[j].X - E.X, gem[j].Y - E.Y) < 15) j--;
-  let ux = E.X - gem[j].X, uy = E.Y - gem[j].Y; const ul = Math.hypot(ux, uy) || 1; ux /= ul; uy /= ul;
-  const vz = Math.abs(ux) > 0.05 ? Math.sign(ux) : (E.X >= sp.ruhe[0] ? 1 : -1);
-  const pts = [];
-  const bez = (P0, P1, P2, P3, n) => { for (let i = 1; i <= n; i++) { const t = i / n, a = (1 - t) ** 3, b2 = 3 * (1 - t) ** 2 * t, c = 3 * (1 - t) * t * t, d = t ** 3;
-    pts.push([a * P0[0] + b2 * P1[0] + c * P2[0] + d * P3[0], a * P0[1] + b2 * P1[1] + c * P2[1] + d * P3[1]]); } };
-  let A = [E.X, E.Y];
-  if (uy < -0.2 && yA < E.Y - 5) {
-    // steigt noch: bis zum Scheitel weiter, oben waagerecht
-    const hoch = E.Y - yA, dx = vz * Math.max(Math.abs(ux / uy) * hoch * 0.6, 0.12 * hoch);
-    A = [E.X + dx, yA];
-    bez([E.X, E.Y], [E.X + ux * 0.55 * hoch, E.Y + uy * 0.55 * hoch], [A[0] - vz * 0.3 * Math.abs(dx) - vz * 0.05 * hoch, yA], A, 40);
+  // --- echte Zeit je Punkt: endet die Zeitlupe, macht der Ball pro Bild ploetzlich viel groessere Schritte ---
+  const RZ = o.faktor || 8, tp = sp.track;
+  const schritt = tp.map((p, i) => i ? Math.hypot(p.X - tp[i - 1].X, p.Y - tp[i - 1].Y) / Math.max(1, p.t - tp[i - 1].t) : 0);
+  const mitte = a => { const q = a.slice().sort((u, v) => u - v); return q.length ? q[q.length >> 1] : 0; };
+  let wechsel = -1, bestR = 0;
+  for (let i = 6; i < tp.length - 4; i++) {
+    const vor = mitte(schritt.slice(Math.max(1, i - 8), i)), nach = mitte(schritt.slice(i, i + 6));
+    const r = nach / Math.max(0.3, vor);
+    if (r > 3 && r > bestR) { bestR = r; wechsel = i; }
   }
-  if (yL > A[1] + 3) {
-    // fallen: aus der Scheitelrichtung (oder der gemessenen Richtung) immer steiler bis zur Landehoehe
-    const tief = yL - A[1], dx = vz * Math.max(0.35 * Math.abs(A[0] - E.X), 0.1 * tief, Math.abs(ux) * 0.3 * tief);
-    const L = [A[0] + dx, yL];
-    const st = pts.length ? [vz, 0] : [ux, uy];
-    bez(A, [A[0] + st[0] * 0.4 * tief, A[1] + st[1] * 0.4 * tief], [L[0] - vz * 0.1 * tief, L[1] - 0.45 * tief], L, 40);
+  const tz = []; { let z = 0; tp.forEach((p, i) => { if (i) z += (p.t - tp[i - 1].t) * (wechsel >= 0 && i >= wechsel ? RZ : 1); tz.push(z); }); }
+  // --- Bewegung am Ende: in echter Zeit gleichmaessig langsamer werdend (Parabel), Scheitel wo der Ball steht ---
+  const tE = tz[tz.length - 1], dauer = tE - tz[0];
+  const sel = []; for (let i = 0; i < tp.length; i++) if (tz[i] >= tE - Math.max(0.35 * dauer, 6)) sel.push(i);
+  if (sel.length < 6) for (let i = Math.max(0, tp.length - 8); i < tp.length; i++) if (!sel.includes(i)) sel.push(i);
+  sel.sort((u, v) => u - v);
+  const fit2 = (key, grad) => { const n = grad + 1, M = Array.from({ length: n }, () => new Array(n).fill(0)), r = new Array(n).fill(0);
+    for (const i of sel) { const x = tz[i] - tE, row = [1, x, x * x].slice(0, n); for (let a2 = 0; a2 < n; a2++) { r[a2] += row[a2] * tp[i][key]; for (let b2 = 0; b2 < n; b2++) M[a2][b2] += row[a2] * row[b2]; } }
+    for (let a2 = 0; a2 < n; a2++) M[a2][a2] += 1e-6; return spLoese(M, r); };
+  const cy2 = fit2('Y', 2), cx1 = fit2('X', 1);
+  let vy = cy2[1], ay = 2 * cy2[2], vx = cx1[1];
+  // Anfangspunkt: Ende der geglaetteten Linie
+  let x = E.X, y = E.Y;
+  if (vy < 0 && !(ay > 0)) {
+    // steigt, ohne sichtbares Abbremsen (kurze Spur): Bremsung so, dass der Ball die geschaetzte Scheitelhoehe erreicht
+    const hoch = Math.max(10, y - Math.min(yA, y - 10)); ay = vy * vy / (2 * hoch);
+  } else if (vy < 0 && ay > 0) {
+    // Scheitel aus der gemessenen Bremsung; nicht ueber die Modellhoehe hinaus schiessen lassen
+    const hoch = vy * vy / (2 * ay), maxHoch = Math.max(10, 1.5 * (y - Math.min(yA, y - 10)));
+    if (hoch > maxHoch) ay = vy * vy / (2 * maxHoch);
   }
+  // Ist seit dem Schlag erst wenig echte Zeit vergangen (unter 1 s), kann der Scheitel noch nicht erreicht sein:
+  // das Abbremsen im Bild kommt dann vom Wegfliegen, nicht von der Schwerkraft -> mindestens bis zur Modellhoehe steigen
+  const sek = (tE + (tp[0].t - sp.t0)) / (o.fpsReal || 240);
+  if (vy < 0 && sek < 1 && yA < y - 10) ay = Math.min(ay > 0 ? ay : Infinity, vy * vy / (2 * (y - yA)));
+  if (!(ay > 0)) ay = Math.max(0.002, Math.abs(vy) / 50);
+  const pts = []; const dt = 0.5;
+  // bis zum Scheitel: gleichmaessig langsamer
+  let schutz = 0;
+  while (vy < 0 && schutz++ < 20000) { x += vx * dt; y += vy * dt + 0.5 * ay * dt * dt; vy += ay * dt; vx *= 0.999; pts.push([x, y]); }
+  // nach dem Scheitel: die Schwerkraft zieht ihn herunter (Abstieg steiler als Aufstieg, Luftwiderstand)
+  const ab = 1.6 * ay, landeY = Math.max(yL, y + 0.25 * (sp.ruhe[1] - y));
+  vx *= 0.8;
+  while (y < landeY && schutz++ < 40000) { x += vx * dt; y += vy * dt + 0.5 * ab * dt * dt; vy += ab * dt; vx *= 0.998; pts.push([x, y]);
+    if (x < -W || x > 2 * W) break; }
   if (pts.length < 3) return null;
   const out = gem.slice(); let k = 0, lx = E.X, ly = E.Y;
   for (let i = 0; i < pts.length; i++) {
@@ -1512,8 +1536,7 @@ function spFlug(sp, linie, o) {
     lx = pts[i][0]; ly = pts[i][1];
     out.push({ t: E.t + 0.25 * (++k), X: pts[i][0], Y: pts[i][1], fort: true });
   }
-  const md = 0;
-  out.info = { th: th * 180 / Math.PI, ph: ph * 180 / Math.PI, v0, carry: fl.carry, neigung: al * 180 / Math.PI, rms: best.rms, anschluss: md };
+  out.info = { th: th * 180 / Math.PI, ph: ph * 180 / Math.PI, carry: fl.carry, neigung: al * 180 / Math.PI, wechsel: wechsel >= 0 ? tp[wechsel].f : null, sek, yA, yL, vEnde: [cx1[1], cy2[1]], ay: 2 * cy2[2] };
   return out;
 }
 
@@ -2576,7 +2599,7 @@ async function runSpur(seed) {
   let linie = spLinie(sp);
   // Rest des Flugs bis zur Landung schaetzen (nur fuer die Linie, keine Werte)
   let geschaetzt = null;
-  try { geschaetzt = spFlug(sp, linie); } catch (e) { geschaetzt = null; }
+  try { geschaetzt = spFlug(sp, linie, { fpsReal: num('fpsReal') || 240, faktor: Math.max(1, Math.round((num('fpsReal') || 240) / (num('fpsDatei') || 30))) }); } catch (e) { geschaetzt = null; }
   if (geschaetzt) linie = geschaetzt;
   lastTreff = sp.treff;
   // Angaben fuer Details und Kopieren
