@@ -105,6 +105,20 @@ pre{background:var(--surface);border:1.5px solid var(--line);border-radius:8px;p
 .modus button[aria-checked="true"]{border-color:var(--tracer);box-shadow:inset 0 0 0 1.5px var(--tracer)}
 body.nurSpur .messNur{display:none!important}
 body:not(.nurSpur) .spurNur{display:none!important}
+#cam{position:fixed;inset:0;z-index:50;background:#000;display:flex;align-items:center;justify-content:center}
+#cam[hidden]{display:none}
+#camVid,#camOv{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#camOv{pointer-events:none}
+.camTop{position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);left:0;right:0;display:flex;justify-content:space-between;padding:0 16px;
+  color:#fff;font-weight:600;text-shadow:0 1px 3px rgba(0,0,0,.8);font-variant-numeric:tabular-nums}
+.camBar{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);left:0;right:0;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 16px}
+.camBar button#camZu{justify-self:start;color:#fff;border-color:#fff;background:rgba(0,0,0,.35)}
+.recBtn{width:74px;height:74px;border-radius:50%;border:4px solid #fff;padding:0;background:transparent;display:flex;align-items:center;justify-content:center}
+.recBtn i{display:block;width:56px;height:56px;border-radius:50%;background:#E5322D;transition:all .15s}
+.recBtn.an i{width:28px;height:28px;border-radius:6px}
+#raketeBtn[aria-pressed="true"]{background:var(--tracer);border-color:var(--tracer);color:#fff}
+#landeBtn[aria-pressed="true"]{background:var(--mark);border-color:var(--mark);color:#fff}
+body.landeWahl #tracerImg{cursor:crosshair;outline:3px solid var(--mark);outline-offset:2px}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){.bar i{transition:none}}
 summary.h2sum{font-family:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;font-weight:700;font-size:1.35rem;color:var(--ink);list-style:none;display:flex;align-items:center;gap:10px}
@@ -144,7 +158,9 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     <button type="button" id="mSpur" role="radio" aria-checked="false"><b>Nur Ballspur</b><span>Kamera beliebig, auch aus der Hand</span></button>
   </div>
   <p class="hint" id="hint1">Zeitlupe (240 B/s) mit der Kamera-App aufnehmen: Kamera 1,5–3 m hinter dem Ball, tief, Bildmitte aufs Ziel. Dann hier auswählen – der Rest läuft automatisch.</p>
-  <label class="filebtn">Video auswählen<input id="file" type="file" accept="video/*"></label>
+  <div class="row"><label class="filebtn">Video auswählen<input id="file" type="file" accept="video/*"></label>
+    <button type="button" id="recOpen" class="spurNur">Mit Lagesensor aufnehmen</button></div>
+  <p class="hint spurNur" id="recHint" style="margin-top:8px">„Mit Lagesensor aufnehmen“ filmt direkt in der App (normale Geschwindigkeit) und merkt sich, wie das iPhone gehalten wird. So kennt die App den Horizont und lässt die Linie dort landen.</p>
   <p class="info" id="vinfo"></p>
   <div class="go">
     <div class="bar" id="bar"><i id="barfill"></i></div>
@@ -167,6 +183,8 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   <video id="tracerVid" playsinline muted loop controls hidden></video>
   <img id="tracerImg" alt="Ganze Flugbahn im Kamerabild" style="display:block;width:100%;border-radius:8px;background:#000;margin-bottom:10px">
   <div class="row"><button id="shareVid" disabled>Video teilen / sichern</button><button id="shareImg">Bild teilen</button><button id="fix2" class="spurNur">Falsche Spur? Ball im Flug antippen</button></div>
+  <div class="row spurNur" style="margin-top:10px"><button id="landeBtn">Aufsetzpunkt setzen</button><button id="raketeBtn" aria-pressed="false">Silvester-Rakete</button></div>
+  <p class="hint spurNur" id="landeHint" hidden style="margin-top:8px">Tippe im Standbild oben auf die Stelle, wo der Ball aufgesetzt hat oder hinter etwas verschwunden ist.</p>
   <canvas id="flugC" class="messNur" width="900" height="560" style="display:block;width:100%;border-radius:8px;margin-bottom:14px" aria-label="Flugbahn von oben und von der Seite"></canvas>
   <details id="techDetails">
     <summary class="h2sum">Details und Messpunkte</summary>
@@ -250,6 +268,16 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   <p class="hint">„Alle Videos löschen“ behält Bilder und Werte. Die Original-Zeitlupen in der Fotos-App bleiben unberührt, die löschst du dort.</p>
 </section>
 
+<div id="cam" hidden>
+  <video id="camVid" playsinline muted autoplay></video>
+  <canvas id="camOv"></canvas>
+  <div class="camTop"><span id="camLage">Lage: –</span><span id="camZeit"></span></div>
+  <div class="camBar">
+    <button type="button" id="camZu">Abbrechen</button>
+    <button type="button" id="camRec" class="recBtn" aria-label="Aufnahme starten"><i></i></button>
+    <span class="camPlatz"></span>
+  </div>
+</div>
 <dialog id="shotDlg">
   <div class="dlg">
     <p class="dlgT" id="dlgT"></p>
@@ -1441,12 +1469,36 @@ function spLinie(sp) {
   return out;
 }
 
+// Wo endet in Spalte x der Himmel, und wo beginnt darunter der ferne Boden (unter Baeumen/Huegeln)?
+function spHorizont(B, x) {
+  const w = B.w, h = B.h, xi = Math.round(x);
+  if (xi < 4 || xi > w - 5) return null;
+  const zeile = y => { let l = 0, c = 0; for (let u = -4; u <= 4; u++) { const i = y * w + xi + u; l += B.l[i]; c += B.c[i]; } return [l / 9, c / 9]; };
+  const Z = []; for (let y = 0; y < h; y++) Z.push(zeile(y));
+  // Himmel oben: Bezugswert aus den obersten Zeilen, nach unten mitgefuehrt (Himmel wird zum Horizont heller)
+  let [hl, hc] = Z[2], ende = null, n = 0;
+  for (let y = 3; y < h - 2; y++) {
+    const [l, c] = Z[y];
+    if (Math.abs(l - hl) > 22 || Math.abs(c - hc) > 10) { if (++n >= 4) { ende = y - 3; break; } }
+    else { n = 0; hl = 0.85 * hl + 0.15 * l; hc = 0.85 * hc + 0.15 * c; }
+  }
+  if (ende === null) return null;
+  // dunkles Band darunter (Baeume, Berge, Waldrand) bis zum hellen Boden, hoechstens 12 % der Bildhoehe
+  let mitte = 0, k = 0, boden = ende;
+  for (let y = ende; y < Math.min(h - 2, ende + 0.12 * h); y++) {
+    const l = Z[y][0];
+    if (k >= 4 && l > mitte / k + 25) { let ok = true; for (let q = 1; q < 4; q++) if (!(Z[y + q] && Z[y + q][0] > mitte / k + 20)) ok = false; if (ok) { boden = y; break; } }
+    mitte += l; k++; boden = y;
+  }
+  return { himmel: ende, boden };
+}
+
 // Ganzer Flug bis zur Landung (geschaetzt): Aus dem sichtbaren Anfang wird die Flugrichtung im Raum bestimmt
 // (Ballgroesse in Ruhe gibt die Entfernung, das Abbremsen im Bild verraet, wie sehr der Ball von der Kamera wegfliegt),
 // dann ein ueblicher Golfflug gerechnet und ins Bild projiziert. Keine Messung - nur damit die Linie zu Ende gezeichnet wird.
 function spFlug(sp, linie, o) {
   o = o || {};
-  const W = sp.w, H = sp.h, f = Math.max(W, H) / 2 / Math.tan(32 * Math.PI / 180), cx = W / 2, cy = H / 2, D = 0.04267;
+  const W = sp.w, H = sp.h, f = Math.max(W, H) / 2 / Math.tan((o.fov || 64) / 2 * Math.PI / 180), cx = W / 2, cy = H / 2, D = 0.04267;
   const [rx, ry] = sp.ruhe, Z0 = f * D / sp.d0;
   const B = [(rx - cx) / f * Z0, -(ry - cy) / f * Z0, Z0];
   const tr = sp.track.slice(0, Math.min(sp.track.length, 24));
@@ -1473,7 +1525,8 @@ function spFlug(sp, linie, o) {
   const V = best.V; if (!(Math.hypot(...V) > 0)) return null;
   // Kameraneigung: Handykamera etwa 1,4 m ueber dem Ball (Rasen)
   const h = o.hoehe || 1.4, R = Math.hypot(B[1], B[2]), psi = Math.atan2(-B[1], B[2]);
-  const al = Math.max(-35, Math.min(45, (Math.asin(Math.min(1, h / R)) - psi) * 180 / Math.PI)) * Math.PI / 180, ca = Math.cos(al), sa = Math.sin(al);
+  // mit Lagesensor ist die Neigung bekannt (o.al: nach unten positiv), sonst aus der angenommenen Hoehe
+  const al = o.al != null ? o.al : Math.max(-35, Math.min(45, (Math.asin(Math.min(1, h / R)) - psi) * 180 / Math.PI)) * Math.PI / 180, ca = Math.cos(al), sa = Math.sin(al);
   const zuWelt = p => [p[0], p[1] * ca - p[2] * sa, p[1] * sa + p[2] * ca], zuKam = p => [p[0], p[1] * ca + p[2] * sa, -p[1] * sa + p[2] * ca];
   const Bw = zuWelt(B), Vw = zuWelt(V);
   // Abschusswinkel aus dem kurzen Anfang ist unsicher: halb gemessen, halb ueblicher Wert (13 Grad)
@@ -1545,9 +1598,36 @@ function spFlug(sp, linie, o) {
   let schutz = 0;
   while (vy < 0 && schutz++ < 20000) { x += vx * dt; y += vy * dt + 0.5 * ay * dt * dt; vy += ay * dt; vx *= 0.999; pts.push([x, y]); }
   // nach dem Scheitel: die Schwerkraft zieht ihn herunter (Abstieg steiler als Aufstieg, Luftwiderstand)
-  const ab = 1.6 * ay, landeY = Math.max(yL, y + 0.25 * (sp.ruhe[1] - y));
+  const ab = 1.6 * ay;
+  // Landung: am fernen Boden. Aus dem Bild vor dem Schlag: wo endet ueber der Linie der Himmel, und wo beginnt
+  // unter Baeumen/Huegeln der Boden? Mindestens so tief wie das Flugmodell, nie bis zur Ruhestelle herunter.
+  const yApex = y, cache = new Map();
+  const landeBei = xx => {
+    const key = Math.round(xx / 8);
+    if (!cache.has(key)) {
+      let g;
+      if (o.horizont) {
+        // Lagesensor: Horizont bekannt. Ein ferner Landepunkt (~200 m) liegt knapp darunter.
+        const hz = o.horizont, s2 = (xx - hz.x) / (-hz.dy || -1e-6);
+        g = hz.y + s2 * hz.dx + 0.008 * f;
+      } else {
+        g = Math.max(yL, y + 0.25 * (sp.ruhe[1] - y));
+        const hz = o.bild ? spHorizont(o.bild, xx) : null;
+        if (hz && hz.himmel > yApex) g = Math.max(g, hz.boden);
+      }
+      cache.set(key, Math.min(g, sp.ruhe[1] - 0.1 * (sp.ruhe[1] - yApex)));
+    }
+    return cache.get(key);
+  };
+  if (o.lande) {
+    // vom Nutzer gesetzter Aufsetzpunkt: nach dem Scheitel genau dorthin fallen (Schwerkraft wie sonst, seitlich gleichmaessig)
+    const Px = o.lande[0], Py = Math.max(o.lande[1], y + 5), x0 = x, y0 = y, v0 = Math.max(0, vy);
+    const T = (-v0 + Math.sqrt(v0 * v0 + 2 * ab * (Py - y0))) / ab, vxD = (Px - x0) / T;
+    for (let t = dt; t < T; t += dt) pts.push([x0 + vxD * t, y0 + v0 * t + 0.5 * ab * t * t]);
+    pts.push([Px, Py]); y = Py; x = Px;
+  }
   vx *= 0.8;
-  while (y < landeY && schutz++ < 40000) { x += vx * dt; y += vy * dt + 0.5 * ab * dt * dt; vy += ab * dt; vx *= 0.998; pts.push([x, y]);
+  while (!o.lande && y < landeBei(x) && schutz++ < 40000) { x += vx * dt; y += vy * dt + 0.5 * ab * dt * dt; vy += ab * dt; vx *= 0.998; pts.push([x, y]);
     if (x < -W || x > 2 * W) break; }
   if (pts.length < 3) return null;
   const out = gem.slice(); let k = 0, lx = E.X, ly = E.Y;
@@ -1708,7 +1788,14 @@ $('file').addEventListener('change', async e => {
   const f = e.target.files[0];
   // Auswahl erst beim naechsten Antippen leeren (siehe click-Handler); sofortiges Leeren kann unter iOS die Datei ungueltig machen
   if (!f) return;
+  await ladeVideo(f, null);
+});
+async function ladeVideo(f, lage) {
   if (busy) { status('Bitte warten, bis die Auswertung fertig ist.', true); return; }
+  // Eigene Aufnahme: normale Geschwindigkeit, Bildrate bekannt. Sonst die vorherigen Werte wiederherstellen.
+  aktLage = lage;
+  if (lage) { if (!fpsVorher) fpsVorher = [$('fpsDatei').value, $('fpsReal').value]; $('fpsDatei').value = lage.fps; $('fpsReal').value = lage.fps; }
+  else if (fpsVorher) { $('fpsDatei').value = fpsVorher[0]; $('fpsReal').value = fpsVorher[1]; fpsVorher = null; }
   frameMT.clear(); rvfcOK = true; rvfcFehl = 0; lastMT = null;
   status('Video wird geladen …'); ball = null; mode = 'start'; lastTreff = null; $('result').hidden = true; updateBallInfo();
   if (video.src) URL.revokeObjectURL(video.src);
@@ -1725,7 +1812,7 @@ $('file').addEventListener('change', async e => {
   const found = await autoBall();
   if (found) { status('Ball gefunden – werte aus …'); auswerten(null); }
   else { $('bildDetails').open = true; status(`Ball nicht automatisch gefunden. Unter „Bild, Ball und Abschlagzone“ ein Bild vor dem Schlag wählen, den Ball antippen und „${modus === 'spur' ? 'Ballspur zeichnen' : 'Ball verfolgen'}“. ` + autoInfo, true); }
-});
+}
 
 $('slider').addEventListener('input', e => gotoFrame(+e.target.value));
 document.querySelectorAll('.scrub button').forEach(b => b.addEventListener('click', () => gotoFrame(cur + +b.dataset.step)));
@@ -2619,8 +2706,14 @@ async function runSpur(seed) {
   let linie = spLinie(sp);
   // Rest des Flugs bis zur Landung schaetzen (nur fuer die Linie, keine Werte)
   let geschaetzt = null;
-  try { geschaetzt = spFlug(sp, linie, { fpsReal: num('fpsReal') || 240, faktor: Math.max(1, Math.round((num('fpsReal') || 240) / (num('fpsDatei') || 30))) }); } catch (e) { geschaetzt = null; }
+  let bild0 = null; try { bild0 = await holen(sp.s0); } catch (e) { bild0 = null; }
+  // Lagesensor (eigene Aufnahme): Horizont und Neigung im Bezugsbild bekannt
+  let sensor = null;
+  const L0 = lageBei(sp.s0);
+  if (L0) { const hz = horizontBild(L0, W, H, aktLage.fov); sensor = { horizont: { x: hz.x * sc, y: hz.y * sc, dx: hz.dx, dy: hz.dy }, al: -L0.hoch, fov: aktLage.fov, hoch: L0.hoch }; }
+  try { geschaetzt = spFlug(sp, linie, { ...(sensor || {}), bild: bild0, fpsReal: num('fpsReal') || 240, faktor: Math.max(1, Math.round((num('fpsReal') || 240) / (num('fpsDatei') || 30))) }); } catch (e) { geschaetzt = null; }
   if (geschaetzt) linie = geschaetzt;
+  const flugOpt = { ...(sensor || {}), bild: bild0, fpsReal: num('fpsReal') || 240, faktor: Math.max(1, Math.round((num('fpsReal') || 240) / (num('fpsDatei') || 30))) };
   lastTreff = sp.treff;
   // Angaben fuer Details und Kopieren
   let maxV = 0, maxR = 0;
@@ -2633,11 +2726,12 @@ async function runSpur(seed) {
     `Schlag (Treffmoment): Bild ${sp.treff}`,
     `Ball gefunden in ${tr.length} Bildern (Bild ${tr[0].f} bis ${tr[tr.length - 1].f})${geschaetzt ? ', danach bis zur Landung geschätzt (üblicher Golfflug, keine Messung)' : nFort ? ', Linie danach kurz fortgesetzt' : ''}`,
     `Kamerabewegung: bis ${de(maxV, 0)} px verschoben, bis ${de(maxR, 1)}° gedreht${sp.unsicher ? `, ${sp.unsicher} Bilder mit unsicherem Ausgleich` : ''}`,
+    sensor ? `Lagesensor: Kamera ${de(sensor.hoch * 180 / Math.PI, 1)}° ${sensor.hoch >= 0 ? 'nach oben' : 'nach unten'} geneigt – Landung am Horizont` : 'Lagesensor: keiner (Landung aus dem Bild geschätzt)',
     'Punkte (Bild, x, y in Videopixeln):',
     ...tr.map(p => `  ${p.f}, ${de(p.x / sc)}, ${de(p.y / sc)}`)
   ].join('\n');
   $('details').textContent = lastText;
-  spurG = { spur: true, sp, linie, sc };
+  spurG = { spur: true, sp, linie, sc, flugOpt, rakete: raketeAn };
   if (tr.length < 10) { spurG.hinweis = `Fertig, aber der Ball war nur in ${tr.length} Bildern zu finden – die Linie ist kurz. Passt sie nicht, mit „Falsche Spur? Ball im Flug antippen“ korrigieren. Video und Bild sind gespeichert.`; spurG.hinweisFehler = true; }
   else spurG.hinweis = `Fertig – Ballspur über ${tr.length} Bilder. Video und Bild sind unter „Meine Schläge“ gespeichert. Folgt die Linie nicht dem Ball: „Falsche Spur? Ball im Flug antippen“.`;
   await spurStandbild(spurG);
@@ -2646,7 +2740,7 @@ async function runSpur(seed) {
   await makeAndSave(spurG);
 }
 // Linie in ein Bild zeichnen: o = Zeichenflaeche, n = Videobild (fuer die Kameralage), k = Massstab Rechen- -> Zeichenpixel
-function spurZeichnen(o, g, n, tBis, mitFort, k, lw) {
+function spurZeichnen(o, g, n, tBis, mitFort, k, lw, rakete) {
   const { sp, linie } = g, Mi = spInv(sp.T.get(n) || SP_ID);
   const pts = [];
   for (let i = 0; i < linie.length; i++) {
@@ -2663,15 +2757,61 @@ function spurZeichnen(o, g, n, tBis, mitFort, k, lw) {
   o.strokeStyle = 'rgba(240,138,36,0.35)'; o.lineWidth = lw * 2.6; weg();
   o.strokeStyle = '#F08A24'; o.lineWidth = lw; weg();
   o.strokeStyle = 'rgba(255,240,215,0.9)'; o.lineWidth = lw * 0.35; weg();
-  const e = pts[pts.length - 1]; o.fillStyle = '#FFFFFF'; o.beginPath(); o.arc(e[0], e[1], lw * 0.75, 0, Math.PI * 2); o.fill();
+  const e = pts[pts.length - 1];
+  if (rakete) {
+    // Richtung aus den letzten Punkten
+    let j = pts.length - 2; while (j > 0 && Math.hypot(e[0] - pts[j][0], e[1] - pts[j][1]) < lw * 2) j--;
+    raketeMalen(o, e[0], e[1], Math.atan2(e[1] - pts[j][1], e[0] - pts[j][0]), lw, n + Math.round(tBis * 4));
+  } else { o.fillStyle = '#FFFFFF'; o.beginPath(); o.arc(e[0], e[1], lw * 0.75, 0, Math.PI * 2); o.fill(); }
 }
+// kleine Silvester-Rakete: Koerper, Spitze, Fluegel und spruehende Funken dahinter
+function raketeMalen(o, x, y, wi, lw, seed) {
+  let r = (seed * 9301 + 49297) % 233280; const zufall = () => (r = (r * 9301 + 49297) % 233280) / 233280;
+  o.save(); o.translate(x, y); o.rotate(wi);
+  const L = lw * 4.2, B = lw * 1.3;
+  for (let i = 0; i < 16; i++) {   // Funken
+    const d = L * 0.5 + zufall() * L * 1.6, q = (zufall() - 0.5) * B * 1.6 * (d / L);
+    o.fillStyle = ['#FFE07A', '#FFB23F', '#FFFFFF', '#FF7A3D'][i % 4]; o.globalAlpha = 1 - d / (L * 2.2);
+    o.beginPath(); o.arc(-d, q, lw * (0.18 + zufall() * 0.25), 0, Math.PI * 2); o.fill();
+  }
+  o.globalAlpha = 1;
+  o.fillStyle = '#C81E2B'; o.fillRect(-L * 0.55, -B / 2, L * 0.85, B);                       // Huelse
+  o.fillStyle = '#F4F1E8'; o.fillRect(-L * 0.2, -B / 2, L * 0.12, B);                         // Streifen
+  o.fillStyle = '#F2C230'; o.beginPath(); o.moveTo(L * 0.3, -B / 2); o.lineTo(L * 0.62, 0); o.lineTo(L * 0.3, B / 2); o.closePath(); o.fill();   // Spitze
+  o.fillStyle = '#1F5FBF'; o.beginPath(); o.moveTo(-L * 0.55, -B / 2); o.lineTo(-L * 0.75, -B * 1.1); o.lineTo(-L * 0.35, -B / 2); o.closePath(); o.fill();
+  o.beginPath(); o.moveTo(-L * 0.55, B / 2); o.lineTo(-L * 0.75, B * 1.1); o.lineTo(-L * 0.35, B / 2); o.closePath(); o.fill();
+  o.restore();
+}
+// Feuerwerk beim Aufsetzen: p von 0 (Knall) bis 1 (verglueht)
+function feuerwerkMalen(o, x, y, p, lw, w) {
+  let r = 12345; const zufall = () => (r = (r * 9301 + 49297) % 233280) / 233280;
+  const R = Math.max(lw * 26, w * 0.16), e = 1 - Math.pow(1 - Math.min(1, p * 1.4), 3), fall = p * p * R * 0.35;
+  if (p < 0.12) { o.fillStyle = `rgba(255,250,230,${(1 - p / 0.12) * 0.9})`; o.beginPath(); o.arc(x, y, R * 0.35 * (0.5 + p / 0.12), 0, Math.PI * 2); o.fill(); }
+  const farben = ['#FF4D4D', '#FFD84D', '#4DD2FF', '#7CFF6B', '#FF7AF0', '#FFFFFF'];
+  for (let ring = 0; ring < 2; ring++) {
+    const n = ring ? 28 : 44, rr = ring ? 0.55 : 1, farbe0 = Math.floor(zufall() * farben.length);
+    for (let i = 0; i < n; i++) {
+      const wi = (i / n) * Math.PI * 2 + zufall() * 0.15, d = R * rr * e * (0.85 + zufall() * 0.3);
+      const px = x + Math.cos(wi) * d, py = y + Math.sin(wi) * d + fall, fade = Math.max(0, 1 - Math.pow(p, 1.6));
+      const fb = farben[(farbe0 + (ring ? 2 : 0) + (i % 2)) % farben.length];
+      o.globalAlpha = fade; o.strokeStyle = fb; o.lineWidth = lw * 0.35;
+      o.beginPath(); o.moveTo(px - Math.cos(wi) * lw * 2.2 * (1 - p), py - Math.sin(wi) * lw * 2.2 * (1 - p) - lw * 0.6 * p); o.lineTo(px, py); o.stroke();
+      if (zufall() > 0.5 || p < 0.5) { o.fillStyle = fb; o.beginPath(); o.arc(px, py, lw * 0.32, 0, Math.PI * 2); o.fill(); }
+    }
+  }
+  o.globalAlpha = 1;
+}
+const spEndeBild = (g, n, k) => { const p = g.linie[g.linie.length - 1], q = spAnw(spInv(g.sp.T.get(n) || SP_ID), p.X, p.Y); return [q[0] * k, q[1] * k]; };
 const spurEnde = g => Math.min(nFrames - 1, Math.max(...g.sp.T.keys()), g.sp.track[g.sp.track.length - 1].f + 20);
 // Standbild: letztes Bild der Spur mit ganzer Linie
 async function spurStandbild(g) {
   const so = Math.min(1, 1280 / Math.max(W, H)), w = Math.round(W * so), h = Math.round(H * so), n = spurEnde(g);
   const c = document.createElement('canvas'); c.width = w; c.height = h; const o = c.getContext('2d');
   await seekFrame(n); o.drawImage(video, 0, 0, w, h);
-  spurZeichnen(o, g, n, Infinity, true, w / W / g.sc, Math.max(4, w / 110));
+  const k = w / W / g.sc, lw = Math.max(4, w / 110);
+  spurZeichnen(o, g, n, Infinity, true, k, lw, false);
+  if (g.rakete) { const e = spEndeBild(g, n, k); feuerwerkMalen(o, e[0], e[1], 0.35, lw, w); }
+  g.standFrame = n; g.standK = k;
   $('tracerImg').src = c.toDataURL('image/jpeg', 0.88);
 }
 // Video: Zeitlupe mit mitwachsender Ballspur, danach kurz stehendes Bild mit der ganzen Linie
@@ -2680,7 +2820,8 @@ async function spurVideo(g, onProg) {
   const so = Math.min(1, 1280 / Math.max(W, H)), w = Math.round(W * so / 2) * 2, h = Math.round(H * so / 2) * 2, fps = 30;
   const k = w / W / g.sc, lw = Math.max(4, w / 110);
   const n0 = Math.max(sp.s0, sp.treff - 45), n1 = spurEnde(g);
-  const nVid = n1 - n0 + 1, holdN = Math.round((linie.length - linie.filter(p => !p.fort).length > 40 ? 4 : 2.5) * fps), total = nVid + holdN;
+  const linieN = Math.round((linie.length - linie.filter(p => !p.fort).length > 40 ? 4 : 2.5) * fps * 0.7), knallN = g.rakete ? Math.round(1.6 * fps) : 0;
+  const nVid = n1 - n0 + 1, holdN = linieN + knallN + Math.round(0.9 * fps), total = nVid + holdN;
   const enc = await makeEncoder(w, h, fps);
   if (!enc) return null;
   const c = document.createElement('canvas'); c.width = w; c.height = h; const o = c.getContext('2d');
@@ -2693,11 +2834,12 @@ async function spurVideo(g, onProg) {
       const n = n0 + i; await seekFrame(n);
       o.drawImage(video, 0, 0, w, h);
       if (i === nVid - 1) po.drawImage(video, 0, 0, w, h);
-      if (n > sp.treff) spurZeichnen(o, g, n, Math.min(sp.tVon(n), gemessenEnde), false, k, lw);
+      if (n > sp.treff) spurZeichnen(o, g, n, Math.min(sp.tVon(n), gemessenEnde), false, k, lw, g.rakete);
     } else {
       o.drawImage(plain, 0, 0);
-      const p = Math.min(1, (i - nVid) / (holdN * 0.7)), e = 1 - Math.pow(1 - p, 2);
-      spurZeichnen(o, g, n1, gemessenEnde + (fortEnde - gemessenEnde) * e, true, k, lw);
+      const p = Math.min(1, (i - nVid) / linieN), e = 1 - Math.pow(1 - p, 2);
+      spurZeichnen(o, g, n1, gemessenEnde + (fortEnde - gemessenEnde) * e, true, k, lw, g.rakete && p < 1);
+      if (g.rakete && p >= 1) { const q = (i - nVid - linieN) / Math.max(1, knallN); if (q <= 1) { const ee = spEndeBild(g, n1, k); feuerwerkMalen(o, ee[0], ee[1], q, lw, w); } }
     }
     marke();
     await enc.add(c, i);
@@ -2705,6 +2847,152 @@ async function spurVideo(g, onProg) {
   }
   return await enc.finish();
 }
+
+// ===== Aufnahme in der App mit Lagesensor =====
+// Das iPhone meldet ueber den Beschleunigungssensor, wo "unten" ist. Daraus folgen Neigung (Kamera nach oben/unten)
+// und Verkippung - und damit, wo im Bild der Horizont liegt. Ein ferner Landepunkt liegt knapp darunter.
+const CAM_FOV = 68;   // Bildwinkel der Hauptkamera im Video (lange Seite), Grad
+let aktLage = null, camStream = null, camRec = null, camTeile = [], camLage = [], camT0 = 0, camFps = 30, camTimer = null, fpsVorher = null;
+const lageNeu = [];   // laufende Sensorwerte (fuer die Vorschau)
+function lageAusG(g) {
+  // g: Schwerkraft in Geraetekoordinaten (x rechts, y oben, z aus dem Display), Einheitsvektor nach unten
+  const ang = ((screen.orientation && screen.orientation.angle) || window.orientation || 0) % 360;
+  const a = (ang + 360) % 360;
+  const bild = a === 90 ? [-g[1], -g[0]] : a === 270 ? [g[1], g[0]] : a === 180 ? [-g[0], g[1]] : [g[0], -g[1]];
+  const l = Math.hypot(bild[0], bild[1]) || 1;
+  return { hoch: Math.asin(Math.max(-1, Math.min(1, g[2]))), dx: bild[0] / l, dy: bild[1] / l };   // hoch: Kamera nach oben (rad)
+}
+let gVorz = 0;
+function onMotion(e) {
+  const a = e.accelerationIncludingGravity; if (!a || a.x == null) return;
+  let g = [a.x, a.y, a.z]; const n = Math.hypot(...g); if (n < 5) return;
+  g = g.map(v => v / n);
+  // Vorzeichen je nach Geraet: so waehlen, dass "unten" im Hochformat nach -y zeigt
+  if (!gVorz) gVorz = g[1] > 0 && Math.abs(g[1]) > 0.5 ? -1 : 1;
+  g = g.map(v => v * gVorz);
+  const L = lageAusG(g), t = performance.now();
+  lageNeu.push({ t, ...L }); if (lageNeu.length > 30) lageNeu.shift();
+  if (camRec && camRec.state === 'recording') camLage.push({ t: t - camT0, ...L });
+}
+function lageMittel(arr) {
+  if (!arr.length) return null;
+  const m = k => { const q = arr.map(v => v[k]).sort((u, v) => u - v); return q[q.length >> 1]; };
+  const dx = m('dx'), dy = m('dy'), l = Math.hypot(dx, dy) || 1;
+  return { hoch: m('hoch'), dx: dx / l, dy: dy / l };
+}
+// Horizont in Bildpixeln (Videoaufloesung W x H) fuer eine Lage
+function horizontBild(L, w, h, fov) {
+  const f = Math.max(w, h) / 2 / Math.tan(fov / 2 * Math.PI / 180), t = f * Math.tan(L.hoch);
+  return { x: w / 2 + L.dx * t, y: h / 2 + L.dy * t, dx: L.dx, dy: L.dy, f };
+}
+function camZeichne() {
+  if ($('cam').hidden) return;
+  const v = $('camVid'), c = $('camOv'), r = c.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+  if (c.width !== Math.round(r.width * dpr)) { c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr); }
+  const o = c.getContext('2d'); o.clearRect(0, 0, c.width, c.height);
+  const L = lageMittel(lageNeu.slice(-8));
+  if (L && v.videoWidth) {
+    // Lage des Videos in der Anzeige (object-fit: contain)
+    const s = Math.min(c.width / v.videoWidth, c.height / v.videoHeight), ox = (c.width - v.videoWidth * s) / 2, oy = (c.height - v.videoHeight * s) / 2;
+    const hz = horizontBild(L, v.videoWidth, v.videoHeight, CAM_FOV);
+    const px = ox + hz.x * s, py = oy + hz.y * s, ex = -hz.dy, ey = hz.dx, len = Math.hypot(c.width, c.height);
+    o.strokeStyle = 'rgba(255,255,255,.85)'; o.lineWidth = 2 * dpr; o.setLineDash([10 * dpr, 8 * dpr]);
+    o.beginPath(); o.moveTo(px - ex * len, py - ey * len); o.lineTo(px + ex * len, py + ey * len); o.stroke(); o.setLineDash([]);
+    const grad = L.hoch * 180 / Math.PI, kipp = Math.atan2(L.dx, L.dy) * 180 / Math.PI;
+    $('camLage').textContent = `Horizont – Kamera ${grad >= 0 ? '+' : ''}${de(grad, 0)}°, schief ${de(Math.abs(kipp), 0)}°`;
+  } else $('camLage').textContent = 'Lagesensor: keine Werte';
+  if (camRec && camRec.state === 'recording') $('camZeit').textContent = de((performance.now() - camT0) / 1000, 1) + ' s';
+  requestAnimationFrame(camZeichne);
+}
+async function camAuf() {
+  if (busy) { status('Bitte warten, bis die Auswertung fertig ist.', true); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+    status('Dieser Browser kann nicht direkt filmen. Bitte mit der Kamera-App aufnehmen und das Video auswählen.', true); return;
+  }
+  // Sensor-Erlaubnis (iPhone fragt einmal nach) - muss direkt beim Antippen passieren
+  try { if (typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission) { const r = await DeviceMotionEvent.requestPermission(); if (r !== 'granted') status('Ohne Bewegungssensor kennt die App den Horizont nicht – die Linie wird dann wie bisher geschätzt.', true); } } catch (_) {}
+  window.addEventListener('devicemotion', onMotion);
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60 } } });
+  } catch (e) { status('Kein Zugriff auf die Kamera. In den Einstellungen Kamera für diese App erlauben.', true); window.removeEventListener('devicemotion', onMotion); return; }
+  $('camVid').srcObject = camStream; $('cam').hidden = false; document.body.style.overflow = 'hidden';
+  $('camRec').classList.remove('an'); $('camZeit').textContent = '';
+  try { await $('camVid').play(); } catch (_) {}
+  requestAnimationFrame(camZeichne);
+}
+function camSchliessen() {
+  if (camTimer) { clearTimeout(camTimer); camTimer = null; }
+  if (camStream) camStream.getTracks().forEach(t => t.stop());
+  camStream = null; $('camVid').srcObject = null; $('cam').hidden = true; document.body.style.overflow = '';
+  window.removeEventListener('devicemotion', onMotion); lageNeu.length = 0; gVorz = 0;
+}
+function camStart() {
+  const typen = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
+  const mime = typen.find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+  try { camRec = new MediaRecorder(camStream, mime ? { mimeType: mime, videoBitsPerSecond: 12e6 } : {}); }
+  catch (e) { status('Aufnehmen klappt in diesem Browser nicht.', true); return; }
+  const st = camStream.getVideoTracks()[0].getSettings ? camStream.getVideoTracks()[0].getSettings() : {};
+  camFps = Math.round(st.frameRate || 30) || 30;
+  camTeile = []; camLage = [];
+  camRec.ondataavailable = e => { if (e.data && e.data.size) camTeile.push(e.data); };
+  camRec.onstop = async () => {
+    const typ = camRec.mimeType || mime || 'video/mp4', blob = new Blob(camTeile, { type: typ });
+    const lage = { samples: camLage.slice(), fps: camFps, fov: CAM_FOV };
+    camRec = null; camSchliessen();
+    if (!blob.size) { status('Die Aufnahme ist leer.', true); return; }
+    const datei = new File([blob], 'aufnahme.' + (typ.includes('webm') ? 'webm' : 'mp4'), { type: typ });
+    await ladeVideo(datei, lage);
+  };
+  camT0 = performance.now(); camRec.start(250);
+  $('camRec').classList.add('an'); $('camRec').setAttribute('aria-label', 'Aufnahme beenden');
+  camTimer = setTimeout(() => { if (camRec && camRec.state === 'recording') camRec.stop(); }, 30000);   // hoechstens 30 s
+}
+$('recOpen').addEventListener('click', camAuf);
+$('camZu').addEventListener('click', () => { if (camRec && camRec.state === 'recording') { camRec.onstop = null; camRec.stop(); camRec = null; } camSchliessen(); });
+$('camRec').addEventListener('click', () => { if (camRec && camRec.state === 'recording') camRec.stop(); else camStart(); });
+// Lage fuer ein Videobild: Median der Sensorwerte um diesen Zeitpunkt (+-0,25 s)
+function lageBei(n) {
+  if (!aktLage || !aktLage.samples.length) return null;
+  const t = n / (num('fpsDatei') || aktLage.fps) * 1000;
+  let sel = aktLage.samples.filter(s => Math.abs(s.t - t) < 250);
+  if (sel.length < 3) sel = aktLage.samples;
+  return lageMittel(sel);
+}
+
+// ===== Aufsetzpunkt setzen, Silvester-Rakete =====
+let raketeAn = store.get('rakete', '0') === '1', landeWahl = false;
+$('raketeBtn').setAttribute('aria-pressed', raketeAn);
+async function spurNeuErzeugen(hinweis) {
+  if (!spurG || busy) return;
+  if (spurG.dbId != null) { try { await DB.del(spurG.dbId); } catch (_) {} spurG.dbId = null; }
+  spurG.hinweis = hinweis; spurG.hinweisFehler = false;
+  await spurStandbild(spurG);
+  await makeAndSave(spurG);
+}
+$('raketeBtn').addEventListener('click', async () => {
+  raketeAn = !raketeAn; store.set('rakete', raketeAn ? '1' : '0'); $('raketeBtn').setAttribute('aria-pressed', raketeAn);
+  if (spurG) { spurG.rakete = raketeAn; await spurNeuErzeugen(raketeAn ? 'Fertig – mit Silvester-Rakete. Video und Bild sind gespeichert.' : 'Fertig – ohne Rakete. Video und Bild sind gespeichert.'); }
+});
+$('landeBtn').addEventListener('click', () => {
+  if (!spurG || busy) return;
+  landeWahl = !landeWahl; document.body.classList.toggle('landeWahl', landeWahl);
+  $('landeBtn').setAttribute('aria-pressed', landeWahl); $('landeHint').hidden = !landeWahl;
+  if (landeWahl) { $('tracerImg').scrollIntoView({ behavior: 'auto', block: 'center' }); status('Tippe im Standbild auf den Aufsetzpunkt.'); }
+});
+$('tracerImg').addEventListener('click', async e => {
+  if (!landeWahl || !spurG || busy) return;
+  landeWahl = false; document.body.classList.remove('landeWahl'); $('landeBtn').setAttribute('aria-pressed', false); $('landeHint').hidden = true;
+  const r = $('tracerImg').getBoundingClientRect(), g = spurG;
+  // Tippstelle -> Videopixel im Standbild -> Bezugskoordinaten der Spur (Kamerabewegung herausgerechnet)
+  const xv = (e.clientX - r.left) / r.width * W, yv = (e.clientY - r.top) / r.height * H;
+  const P = spAnw(g.sp.T.get(g.standFrame) || SP_ID, xv * g.sc, yv * g.sc);
+  let neu = null; try { neu = spFlug(g.sp, spLinie(g.sp), { ...g.flugOpt, lande: P }); } catch (_) { neu = null; }
+  if (!neu) { status('Der Aufsetzpunkt ließ sich nicht verwenden. Bitte etwas weiter unten oder seitlich tippen.', true); return; }
+  g.linie = neu; g.landePunkt = P;
+  lastText = lastText.replace(/\nAufsetzpunkt:.*$/m, '') + `\nAufsetzpunkt: von Hand gesetzt (${Math.round(xv)}, ${Math.round(yv)})`;
+  $('details').textContent = lastText;
+  await spurNeuErzeugen('Fertig – Linie landet am gesetzten Aufsetzpunkt. Video und Bild sind gespeichert.');
+});
 
 // ===== Tracer-Video, Schlagliste, Teilen (PWA) =====
 const DB = {
@@ -2866,7 +3154,7 @@ async function makeAndSave(g) {
     return { abschuss: th, richtung: ph, speed: (g.vF || g.fit.p[2]) * 3.6, speedRadar: !!g.vF, carry: g.fl.carry, seite: g.fl.side, scheitel: g.fl.apex }; })();
   aktBild = await (await fetch($('tracerImg').src)).blob();
   let id = null;
-  try { id = await DB.put({ datum: Date.now(), werte, details: lastText, bild: aktBild, video: null }); renderShots(); } catch (e) {}
+  try { id = await DB.put({ datum: Date.now(), werte, details: lastText, bild: aktBild, video: null }); g.dbId = id; renderShots(); } catch (e) {}
   busy = true; enable(false);
   try {
     status('Erstelle das Tracer-Video …');
