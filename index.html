@@ -118,6 +118,17 @@ body:not(.nurSpur) .spurNur{display:none!important}
 .recBtn.an i{width:28px;height:28px;border-radius:6px}
 #raketeBtn[aria-pressed="true"]{background:var(--tracer);border-color:var(--tracer);color:#fff}
 #landeBtn[aria-pressed="true"]{background:var(--mark);border-color:var(--mark);color:#fff}
+.fuehrung{border:2px solid var(--tracer);border-radius:14px;background:var(--surface);padding:12px 14px 14px;margin:12px 0}
+.fSchritte{display:flex;gap:4px;list-style:none;margin:0 0 10px;padding:0;counter-reset:s}
+.fSchritte li{flex:1;counter-increment:s;font-size:.75rem;color:var(--muted);text-align:center;border-top:4px solid var(--line);padding-top:4px}
+.fSchritte li::before{content:counter(s) ". "}
+.fSchritte li.ok{border-color:var(--hit);color:var(--ink)}
+.fSchritte li.jetzt{border-color:var(--tracer);color:var(--ink);font-weight:700}
+.fTitel{font-family:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;font-weight:700;font-size:1.35rem;line-height:1.15;margin:0 0 4px}
+.fText{margin:0 0 10px;color:var(--ink)}
+.fKnoepfe{display:flex;flex-wrap:wrap;gap:8px}
+.fKnoepfe button{flex:1 1 auto}
+body:not(.nurSpur) #fuehrung{display:none!important}
 body.landeWahl #tracerImg{cursor:crosshair;outline:3px solid var(--mark);outline-offset:2px}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){.bar i{transition:none}}
@@ -161,6 +172,12 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   <div class="row"><label class="filebtn">Video auswählen<input id="file" type="file" accept="video/*"></label>
     <button type="button" id="recOpen" class="spurNur">Mit Lagesensor aufnehmen</button></div>
   <p class="hint spurNur" id="recHint" style="margin-top:8px">„Mit Lagesensor aufnehmen“ filmt direkt in der App (normale Geschwindigkeit) und merkt sich, wie das iPhone gehalten wird. So kennt die App den Horizont und lässt die Linie dort landen.</p>
+  <div id="fuehrung" class="fuehrung" hidden aria-live="polite">
+    <ol class="fSchritte" id="fSchritte"><li>Video</li><li>Ball</li><li>Spur</li><li>Landung</li><li>Fertig</li></ol>
+    <p class="fTitel" id="fTitel"></p>
+    <p class="fText" id="fText"></p>
+    <div class="fKnoepfe" id="fKnoepfe"></div>
+  </div>
   <p class="info" id="vinfo"></p>
   <div class="go">
     <div class="bar" id="bar"><i id="barfill"></i></div>
@@ -1792,6 +1809,7 @@ $('file').addEventListener('change', async e => {
 });
 async function ladeVideo(f, lage) {
   if (busy) { status('Bitte warten, bis die Auswertung fertig ist.', true); return; }
+  spurG = null; if (typeof fuehre === 'function') fuehre('laeuft');
   // Eigene Aufnahme: normale Geschwindigkeit, Bildrate bekannt. Sonst die vorherigen Werte wiederherstellen.
   aktLage = lage;
   if (lage) { if (!fpsVorher) fpsVorher = [$('fpsDatei').value, $('fpsReal').value]; $('fpsDatei').value = lage.fps; $('fpsReal').value = lage.fps; }
@@ -1811,7 +1829,7 @@ async function ladeVideo(f, lage) {
   zoneInfo(); drawView();
   const found = await autoBall();
   if (found) { status('Ball gefunden – werte aus …'); auswerten(null); }
-  else { $('bildDetails').open = true; status(`Ball nicht automatisch gefunden. Unter „Bild, Ball und Abschlagzone“ ein Bild vor dem Schlag wählen, den Ball antippen und „${modus === 'spur' ? 'Ballspur zeichnen' : 'Ball verfolgen'}“. ` + autoInfo, true); }
+  else { $('bildDetails').open = true; status(`Ball nicht automatisch gefunden. Unter „Bild, Ball und Abschlagzone“ ein Bild vor dem Schlag wählen, den Ball antippen und „${modus === 'spur' ? 'Ballspur zeichnen' : 'Ball verfolgen'}“. ` + autoInfo, true); if (modus === 'spur') { await gotoFrame(0); fuehre('ballSuchen'); } }
 }
 
 $('slider').addEventListener('input', e => gotoFrame(+e.target.value));
@@ -2198,6 +2216,7 @@ function tapAt(clientX, clientY) {
   ball = { x: b.x, y: b.y, d: b.d, frame: cur };
   drawView(); updateBallInfo();
   status(b.unsure ? 'Ball nicht eindeutig erkannt. Genauer tippen oder Kreis mit − / + anpassen.' : `Ball markiert. Passt der Kreis, auf „${modus === 'spur' ? 'Ballspur zeichnen' : 'Ball verfolgen'}“ tippen.`, b.unsure);
+  fuehrungBallGesetzt();
 }
 view.addEventListener('click', e => { if (klickSperre) { klickSperre = false; return; } tapAt(e.clientX, e.clientY); });
 
@@ -2552,6 +2571,7 @@ $('fix').addEventListener('click', async () => {
   document.querySelector('.frame').scrollIntoView({ behavior: 'auto', block: 'center' });
   await gotoFrame(lastTreff + 6);
   status(`Korrigieren: ein Bild nach dem Treffer suchen (ab Bild ${lastTreff + 1}), auf dem der Ball klar vom Schläger getrennt ist, und auf den fliegenden Ball tippen.`);
+  if (modus === 'spur') fuehre('flugTippen');
 });
 function cssVar(n, d) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim() || d; }
 
@@ -2637,6 +2657,7 @@ function setModus(m) {
   $('fix').textContent = m === 'spur' ? 'Falsche Spur? Ball im Flug antippen' : 'Schläger erwischt? Korrigieren';
   $('copy').textContent = m === 'spur' ? 'Angaben kopieren' : 'Werte kopieren';
   $('result').hidden = true;
+  if (window.fuehrungBereit) fuehre(m === 'spur' ? (spurG ? 'pruefen' : 'start') : null);
 }
 $('mMess').addEventListener('click', () => { if (!busy) setModus('mess'); });
 $('fix2').addEventListener('click', () => $('fix').click());
@@ -2648,6 +2669,7 @@ let spurG = null;
 async function runSpur(seed) {
   if (!ball || busy) return;
   busy = true; enable(false); $('result').hidden = true;
+  fuehre('laeuft');
   // Rechenaufloesung: lange Seite hoechstens 1280 Pixel (schnell genug, und der Ball bleibt gross genug)
   const sc = Math.min(1, 1280 / Math.max(W, H)), ww = Math.round(W * sc), hh = Math.round(H * sc);
   const holen = async n => {
@@ -2687,20 +2709,22 @@ async function runSpur(seed) {
     $('bildDetails').open = true;
     document.querySelector('.frame').scrollIntoView({ behavior: 'auto', block: 'center' });
     status('Den Ball nicht sicher gefunden. Bitte ein Bild vor dem Schlag wählen, auf den liegenden Ball tippen und „Ballspur zeichnen“.', true);
+    fuehre('ballSuchen');
     return;
   }
   if (!sp) {
     await gotoFrame(cur);
     $('bildDetails').open = true;
-    if (fehler === 'treff') status('Kein Schlag gefunden: Die markierte Stelle ändert sich nicht. Prüfen, ob der Kreis genau um den ruhenden Ball liegt und das Bild vor dem Schlag ist.', true);
+    if (fehler === 'treff') { status('Kein Schlag gefunden: Die markierte Stelle ändert sich nicht. Prüfen, ob der Kreis genau um den ruhenden Ball liegt und das Bild vor dem Schlag ist.', true); fuehre('treffFehler'); }
     else if (fehler === 'spur' && lastTreff != null) {
       // gleich in den Antipp-Modus: der Nutzer zeigt den Ball im Flug, ab da wird verfolgt
       mode = 'seed'; drawView(); updateBallInfo();
       document.querySelector('.frame').scrollIntoView({ behavior: 'auto', block: 'center' });
       await gotoFrame(Math.min(nFrames - 1, lastTreff + 6));
       status(`Der Schlag ist gefunden (Bild ${lastTreff}), der fliegende Ball aber nicht sicher. Ein Bild kurz danach wählen, auf dem der Ball frei zu sehen ist, und auf den Ball tippen.`, true);
+      fuehre('flugTippen');
     }
-    else status('Die Auswertung ist abgebrochen. Video neu laden und noch einmal versuchen.', true);
+    else { status('Die Auswertung ist abgebrochen. Video neu laden und noch einmal versuchen.', true); fuehre('start'); }
     return;
   }
   let linie = spLinie(sp);
@@ -2735,6 +2759,7 @@ async function runSpur(seed) {
   if (tr.length < 10) { spurG.hinweis = `Fertig, aber der Ball war nur in ${tr.length} Bildern zu finden – die Linie ist kurz. Passt sie nicht, mit „Falsche Spur? Ball im Flug antippen“ korrigieren. Video und Bild sind gespeichert.`; spurG.hinweisFehler = true; }
   else spurG.hinweis = `Fertig – Ballspur über ${tr.length} Bilder. Video und Bild sind unter „Meine Schläge“ gespeichert. Folgt die Linie nicht dem Ball: „Falsche Spur? Ball im Flug antippen“.`;
   await spurStandbild(spurG);
+  if (modus === 'spur') fuehre('pruefen');
   $('tracerVid').hidden = true; $('result').hidden = false;
   $('result').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   await makeAndSave(spurG);
@@ -2968,6 +2993,7 @@ async function spurNeuErzeugen(hinweis) {
   spurG.hinweis = hinweis; spurG.hinweisFehler = false;
   await spurStandbild(spurG);
   await makeAndSave(spurG);
+  if (modus === 'spur' && fuehrung !== 'fertig') fuehre('pruefen');
 }
 $('raketeBtn').addEventListener('click', async () => {
   raketeAn = !raketeAn; store.set('rakete', raketeAn ? '1' : '0'); $('raketeBtn').setAttribute('aria-pressed', raketeAn);
@@ -2977,7 +3003,8 @@ $('landeBtn').addEventListener('click', () => {
   if (!spurG || busy) return;
   landeWahl = !landeWahl; document.body.classList.toggle('landeWahl', landeWahl);
   $('landeBtn').setAttribute('aria-pressed', landeWahl); $('landeHint').hidden = !landeWahl;
-  if (landeWahl) { $('tracerImg').scrollIntoView({ behavior: 'auto', block: 'center' }); status('Tippe im Standbild auf den Aufsetzpunkt.'); }
+  if (landeWahl) { status('Tippe im Standbild auf den Aufsetzpunkt.'); if (modus === 'spur') fuehre('landen'); else $('tracerImg').scrollIntoView({ behavior: 'auto', block: 'center' }); }
+  else if (modus === 'spur' && fuehrung === 'landen') fuehre('pruefen');
 });
 $('tracerImg').addEventListener('click', async e => {
   if (!landeWahl || !spurG || busy) return;
@@ -2993,6 +3020,73 @@ $('tracerImg').addEventListener('click', async e => {
   $('details').textContent = lastText;
   await spurNeuErzeugen('Fertig – Linie landet am gesetzten Aufsetzpunkt. Video und Bild sind gespeichert.');
 });
+
+// ===== Gefuehrte Schritte im Modus „Nur Ballspur“ (fuer Freunde, die die App zum ersten Mal nutzen) =====
+let fuehrung = null, spielt = false;
+const FUEHRUNG = {
+  start:      { s: 1, ort: () => $('vinfo'), titel: 'Video wählen oder aufnehmen',
+                text: 'Nimm ein Video aus der Fotos-App (Zeitlupe ist am besten) oder filme direkt hier mit dem Lagesensor. Wichtig: Der Ball liegt am Anfang ruhig im Bild.',
+                knoepfe: [['Video auswählen', () => $('file').click(), true], ['Hier aufnehmen', () => camAuf()]] },
+  laeuft:     { s: 2, ort: () => $('vinfo'), titel: 'Einen Moment …',
+                text: 'Die App sucht den Ball, findet den Schlag und verfolgt den Flug. Das dauert je nach Video 10 bis 60 Sekunden.', knoepfe: [] },
+  ballSuchen: { s: 2, ort: () => document.querySelector('.frame'), titel: 'Ball selbst zeigen – Schritt 1 von 2',
+                text: 'Die App hat den Ball nicht sicher gefunden. Spiele das Video ab (oder zieh den Regler unter dem Bild) und halte an, kurz bevor der Spieler ausholt – der Ball liegt dann noch ruhig auf dem Tee.',
+                knoepfe: [['▶ Abspielen', () => abspielen(), true, 'spielKnopf'], ['−1 Bild', () => schritt(-1)], ['+1 Bild', () => schritt(1)], ['Hier liegt der Ball', () => fuehre('ballTippen')]] },
+  ballTippen: { s: 2, ort: () => document.querySelector('.frame'), titel: 'Ball selbst zeigen – Schritt 2 von 2',
+                text: 'Tippe genau auf den Ball. Ein Kreis erscheint. Verschiebe ihn mit dem Finger und passe ihn unten mit − / + an die Ballgröße an.',
+                knoepfe: [['Zurück zum Abspielen', () => fuehre('ballSuchen')], ['Ballspur zeichnen', () => { if (ball) { mode = 'start'; auswerten(null); } }, true, 'zeichnenKnopf']] },
+  treffFehler:{ s: 2, ort: () => document.querySelector('.frame'), titel: 'Kein Schlag gefunden',
+                text: 'An der markierten Stelle ändert sich nichts. Meist liegt der Kreis nicht genau auf dem Ball, oder das Bild ist schon nach dem Schlag. Spiele zurück bis vor das Ausholen und tippe den Ball noch einmal an.',
+                knoepfe: [['Zum Anfang', async () => { await gotoFrame(0); fuehre('ballSuchen'); }, true], ['Ball neu antippen', () => fuehre('ballTippen')]] },
+  pruefen:    { s: 3, ort: () => $('tracerVid'), titel: 'Passt die Linie?',
+                text: 'Schau dir Video und Standbild an. Folgt die Linie dem Ball, und landet sie ungefähr dort, wo der Ball aufkam?',
+                knoepfe: [['Ja, passt', () => fuehre('fertig'), true], ['Folgt nicht dem Ball', () => { $('fix').click(); }], ['Landung stimmt nicht', () => { if (!landeWahl) $('landeBtn').click(); }]] },
+  flugTippen: { s: 3, ort: () => document.querySelector('.frame'), titel: 'Fliegenden Ball zeigen',
+                text: 'Spiele bis kurz nach dem Schlag, bis der Ball frei vom Schläger fliegt. Dann tippe auf den Ball – die App verfolgt ihn ab dort neu.',
+                knoepfe: [['▶ Abspielen', () => abspielen(), true, 'spielKnopf'], ['−1 Bild', () => schritt(-1)], ['+1 Bild', () => schritt(1)], ['Abbrechen', () => { mode = 'start'; fuehre(spurG ? 'pruefen' : 'ballSuchen'); }]] },
+  landen:     { s: 4, ort: () => $('tracerImg'), titel: 'Aufsetzpunkt setzen',
+                text: 'Tippe im Standbild direkt darunter auf die Stelle, wo der Ball aufgesetzt hat – oder wo er hinter Bäumen oder einer Kuppe verschwunden ist.',
+                knoepfe: [['Abbrechen', () => { if (landeWahl) $('landeBtn').click(); fuehre('pruefen'); }]] },
+  fertig:     { s: 5, ort: () => $('tracerVid'), titel: 'Fertig!',
+                text: 'Video und Bild sind unter „Meine Schläge“ gespeichert. Jetzt teilen – oder den nächsten Schlag laden.',
+                knoepfe: [['Video teilen', () => $('shareVid').click(), true], ['Silvester-Rakete an/aus', () => $('raketeBtn').click()], ['Nächster Schlag', () => { fuehre('start'); $('fuehrung').scrollIntoView({ block: 'center' }); }]] }
+};
+function fuehre(z) {
+  stopSpielen();
+  fuehrung = z;
+  const F = FUEHRUNG[z], box = $('fuehrung');
+  if (!F) { box.hidden = true; return; }
+  const ort = F.ort(); if (ort && ort.parentNode) ort.parentNode.insertBefore(box, ort);
+  [...$('fSchritte').children].forEach((li, i) => { li.className = i + 1 < F.s ? 'ok' : i + 1 === F.s ? 'jetzt' : ''; });
+  $('fTitel').textContent = F.titel; $('fText').textContent = F.text;
+  const kb = $('fKnoepfe'); kb.textContent = '';
+  for (const [t, fn, prim, id] of F.knoepfe) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = t; if (prim) b.className = 'primary'; if (id) b.dataset.k = id;
+    b.addEventListener('click', () => { if (busy && z !== 'pruefen' && z !== 'fertig') return; fn(); });
+    kb.appendChild(b);
+  }
+  if (z === 'ballTippen') { const zb = kb.querySelector('[data-k="zeichnenKnopf"]'); if (zb) zb.disabled = !ball || ball.auto; }
+  if (['ballSuchen', 'ballTippen', 'treffFehler', 'flugTippen'].includes(z)) { $('bildDetails').open = true; if (z !== 'flugTippen') mode = 'start'; }
+  box.hidden = modus !== 'spur';
+  if (!box.hidden && z !== 'start') requestAnimationFrame(() => box.scrollIntoView({ behavior: 'auto', block: 'start' }));
+}
+function fuehrungBallGesetzt() {
+  if (modus !== 'spur') return;
+  if (fuehrung !== 'ballTippen') fuehre('ballTippen');
+  const zb = $('fKnoepfe').querySelector('[data-k="zeichnenKnopf"]'); if (zb) zb.disabled = false;
+  $('fText').textContent = 'Liegt der Kreis genau um den Ball? Dann „Ballspur zeichnen“. Sonst noch einmal genauer tippen oder mit − / + anpassen.';
+}
+async function schritt(d) { stopSpielen(); if (nFrames) await gotoFrame(Math.max(0, Math.min(nFrames - 1, cur + d))); }
+function stopSpielen() { spielt = false; const k = $('fKnoepfe') && $('fKnoepfe').querySelector('[data-k="spielKnopf"]'); if (k) k.textContent = '▶ Abspielen'; }
+async function abspielen() {
+  if (spielt) { stopSpielen(); return; }
+  if (!nFrames) return;
+  spielt = true; const k = $('fKnoepfe').querySelector('[data-k="spielKnopf"]'); if (k) k.textContent = '❚❚ Anhalten';
+  if (cur >= nFrames - 2) await gotoFrame(0);
+  while (spielt && cur < nFrames - 1) { await gotoFrame(cur + 1); await new Promise(r => setTimeout(r, 15)); }
+  stopSpielen();
+}
+fuehre('start'); window.fuehrungBereit = true;
 
 // ===== Tracer-Video, Schlagliste, Teilen (PWA) =====
 const DB = {
