@@ -1,5 +1,5 @@
 // Birdino Ballspur – Service Worker: App offline verfügbar machen
-const VERSION = 'ballspur-v19';
+const VERSION = 'ballspur-v20';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './mp4-muxer.js', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
